@@ -5,6 +5,8 @@ export function textoDeError(e: unknown): string {
   const codigo = typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "";
   const m = `${codigo} ${msj}`;
   const reglas: [RegExp, string][] = [
+    [/unable to exchange external code|error getting user (profile|email) from external provider/i, "Google no completó el inicio de sesión. Inténtalo de nuevo o entra con tu correo."],
+    [/access_denied/i, "Se canceló el inicio de sesión con Google."],
     [/invalid_credentials|invalid login credentials/i, "Correo o contraseña incorrectos."],
     [/email_address_not_authorized|not authorized/i, "Por ahora no podemos enviar correos a esa dirección. Escríbenos para activarla."],
     [/over_email_send_rate_limit|email rate limit/i, "Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo."],
@@ -25,6 +27,9 @@ export function textoDeError(e: unknown): string {
     [/inicia sesion/i, "Tu sesión expiró. Vuelve a entrar."],
     [/failed to fetch|network/i, "Sin conexión. Revisa tu internet e inténtalo de nuevo."],
   ];
+  if (/external code|external provider/i.test(m)) console.warn("[auth] Google:", msj); // pista para el dueno del sitio en la consola
   for (const [re, texto] of reglas) if (re.test(m)) return texto;
-  return "Algo salió mal. Inténtalo de nuevo.";
+  console.error("[error sin traducir]", e);
+  const detalle = m.trim().slice(0, 140);
+  return detalle ? `Algo salió mal. Inténtalo de nuevo. (Detalle: ${detalle})` : "Algo salió mal. Inténtalo de nuevo.";
 }

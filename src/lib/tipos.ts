@@ -33,6 +33,9 @@ export interface Mensaje {
   texto: string;
   estado: EstadoMensaje;
   creadoEn: string;
+  /** Mensaje cerrado: su texto no se puede leer hasta `abreEn` (Navidad). */
+  cerrado: boolean;
+  abreEn: string | null;
 }
 
 export interface Sesion {
@@ -51,4 +54,7 @@ export interface NuevoMensaje {
   foto?: Blob | null;
   /** foto de Google u otra URL ya alojada */
   avatarUrl?: string | null;
+  /** cerrado hasta Navidad: se abre en `abreEn` */
+  cerrado?: boolean;
+  abreEn?: string | null;
 }

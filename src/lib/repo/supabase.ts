@@ -18,6 +18,8 @@ interface FilaMensaje {
   texto: string;
   estado: Mensaje["estado"];
   creado_en: string;
+  cerrado: boolean | null;
+  abre_en: string | null;
 }
 
 interface FilaArbol {
@@ -46,7 +48,13 @@ function aArbol(f: FilaArbol): Arbol {
   };
 }
 
-const COLUMNAS = "id, arbol_id, decorado_id, slot, nombre, avatar_url, texto, estado, creado_en";
+const COLUMNAS_BASE = "id, arbol_id, decorado_id, slot, nombre, avatar_url, texto, estado, creado_en";
+const COLUMNAS = `${COLUMNAS_BASE}, cerrado, abre_en`;
+
+/** La base aun no tiene la migracion 003 (mensajes cerrados): se sigue funcionando sin ellos. */
+function faltaMigracionCerrados(e: { code?: string; message?: string } | null): boolean {
+  return !!e && (e.code === "42703" || /cerrado|abre_en/i.test(e.message ?? ""));
+}
 
 function aMensaje(f: FilaMensaje): Mensaje {
   return {
@@ -59,6 +67,8 @@ function aMensaje(f: FilaMensaje): Mensaje {
     texto: f.texto,
     estado: f.estado,
     creadoEn: f.creado_en,
+    cerrado: !!f.cerrado,
+    abreEn: f.abre_en ?? null,
   };
 }
 
@@ -92,13 +102,12 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
     },
 
     async listarMensajes(arbolId) {
-      const { data, error } = await sb
-        .from("mensajes")
-        .select(COLUMNAS)
-        .eq("arbol_id", arbolId)
-        .order("creado_en", { ascending: true });
+      const consulta = (cols: string) =>
+        sb.from("mensajes").select(cols).eq("arbol_id", arbolId).order("creado_en", { ascending: true });
+      let { data, error } = await consulta(COLUMNAS);
+      if (faltaMigracionCerrados(error)) ({ data, error } = await consulta(COLUMNAS_BASE));
       if (error) throw error;
-      return (data as FilaMensaje[]).map(aMensaje);
+      return (data as unknown as FilaMensaje[]).map(aMensaje);
     },
 
     async crearMensaje(n) {
@@ -121,10 +130,15 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
         nombre: n.nombre.trim(),
         texto: n.texto.trim(),
         avatar_url: avatarUrl,
+        // el texto de un mensaje cerrado lo guarda la base aparte (ver migracion 003)
+        ...(n.cerrado ? { cerrado: true, abre_en: n.abreEn } : {}),
       });
       if (error) throw error;
-      const { data } = await sb.from("mensajes").select(COLUMNAS).eq("id", id).maybeSingle();
-      if (data) return aMensaje(data as FilaMensaje);
+      const leida = await sb.from("mensajes").select(COLUMNAS).eq("id", id).maybeSingle();
+      const data = faltaMigracionCerrados(leida.error)
+        ? (await sb.from("mensajes").select(COLUMNAS_BASE).eq("id", id).maybeSingle()).data
+        : leida.data;
+      if (data) return aMensaje(data as unknown as FilaMensaje);
       return {
         id,
         arbolId: n.arbolId,
@@ -135,7 +149,15 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
         texto: n.texto.trim(),
         estado: "pendiente",
         creadoEn: new Date().toISOString(),
+        cerrado: !!n.cerrado,
+        abreEn: n.cerrado ? (n.abreEn ?? null) : null,
       };
+    },
+
+    async textoCerrado(id) {
+      const { data, error } = await sb.from("mensajes_cerrados").select("texto").eq("mensaje_id", id).maybeSingle();
+      if (error) throw error;
+      return (data as { texto: string } | null)?.texto ?? null;
     },
 
     async cambiarEstado(id, estado) {

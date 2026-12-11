@@ -5,6 +5,7 @@ import { textoDeError } from "@/lib/errores";
 import type { Repo } from "@/lib/repo";
 import type { Sesion } from "@/lib/tipos";
 import { Hoja } from "./Hoja";
+import { BotonGoogle } from "./BotonGoogle";
 
 /** Acceso del dueno del arbol: correo y contrasena, o Google. */
 export function ModalEntrar({
@@ -85,9 +86,7 @@ export function ModalEntrar({
             <div className="flex items-center gap-3 text-xs text-slate-500">
               <span className="h-px flex-1 bg-white/10" /> o <span className="h-px flex-1 bg-white/10" />
             </div>
-            <button type="button" onClick={() => repo.entrarConGoogle()} className="boton-claro">
-              Continuar con Google
-            </button>
+            <BotonGoogle onClick={() => void repo.entrarConGoogle()} />
           </>
         )}
         {repo.modo === "demo" && (

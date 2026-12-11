@@ -136,7 +136,7 @@ export function Decorados({ slots, mensajes, activoId, fijado, onActivar }: Prop
           zIndexRange={[40, 0]}
           style={{ pointerEvents: fijado ? "auto" : "none" }}
         >
-          <TarjetaMensaje mensaje={activo} onCerrar={fijado ? () => onActivar(null) : undefined} />
+          <TarjetaMensaje key={activo.id} mensaje={activo} onCerrar={fijado ? () => onActivar(null) : undefined} />
         </Html>
       )}
     </group>

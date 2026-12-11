@@ -6,8 +6,9 @@ import { DECORADOS } from "../catalogo";
 import { PLANES, SLUGS_RESERVADOS } from "../planes";
 import type { Arbol, Mensaje, Sesion } from "../tipos";
 import type { EventoMensaje, Repo } from "./tipos";
+import { proximaNavidad, sigueCerrado } from "../navidad";
 
-const CLAVE = "arbol-demo-v2";
+const CLAVE = "arbol-demo-v3";
 const CLAVE_SESION = "arbol-demo-sesion";
 const DUENO: Sesion = { userId: "demo-dueno", nombre: "NOVAMARK (demo)", avatarUrl: null, email: null };
 
@@ -58,6 +59,9 @@ function semilla(): Almacen {
     texto,
     estado: i < 12 ? "aprobado" : "pendiente",
     creadoEn: new Date(ahora - (EJEMPLOS.length - i) * 3600_000).toISOString(),
+    // dos de ejemplo llegan cerrados hasta Navidad
+    cerrado: i === 3 || i === 8,
+    abreEn: i === 3 || i === 8 ? proximaNavidad().toISOString() : null,
   }));
   return { [arbol.slug]: { arbol, mensajes } };
 }
@@ -130,11 +134,18 @@ export function crearRepoDemo(): Repo {
         texto: n.texto.trim(),
         estado: e.arbol.moderacion === "instantanea" ? "aprobado" : "pendiente",
         creadoEn: new Date().toISOString(),
+        cerrado: !!n.cerrado,
+        abreEn: n.cerrado ? (n.abreEn ?? proximaNavidad().toISOString()) : null,
       };
       e.mensajes.push(m);
       guardar(al);
       emitir({ tipo: "nuevo", mensaje: m });
       return m;
+    },
+    async textoCerrado(id) {
+      const m = Object.values(leer()).flatMap((e) => e.mensajes).find((x) => x.id === id);
+      if (!m || m.estado !== "aprobado") return null;
+      return sigueCerrado(m, Date.now()) ? null : m.texto;
     },
     async cambiarEstado(id, estado) {
       const al = leer();

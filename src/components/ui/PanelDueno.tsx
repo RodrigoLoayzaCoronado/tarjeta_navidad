@@ -7,7 +7,8 @@ import type { Repo } from "@/lib/repo";
 import type { Arbol, EstadoMensaje, Mensaje, Moderacion } from "@/lib/tipos";
 import { Avatar } from "./Avatar";
 import { Hoja } from "./Hoja";
-import { haceCuanto } from "./TarjetaMensaje";
+import { fechaLarga, sigueCerrado } from "@/lib/navidad";
+import { haceCuanto, useAhora } from "./TarjetaMensaje";
 
 type Pestana = "mensajes" | "decorados" | "arbol";
 
@@ -34,6 +35,7 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [titulo, setTitulo] = useState(arbol.titulo);
+  const ahora = useAhora(false);
 
   const cuenta = (e: EstadoMensaje) => mensajes.filter((m) => m.estado === e).length;
   const lista = mensajes.filter((m) => m.estado === filtro).slice().reverse();
@@ -112,7 +114,16 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
                       <Image src={`/decorados/${m.decoradoId}.png`} alt={DECORADO_POR_ID[m.decoradoId]?.nombre ?? ""} width={22} height={22} />
                       <span className="ml-auto shrink-0 text-xs text-slate-500">{haceCuanto(m.creadoEn)}</span>
                     </div>
-                    <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-200">{m.texto}</p>
+                    {sigueCerrado(m, ahora) && m.abreEn ? (
+                      <p className="mt-1 text-sm text-amber-100/90">
+                        🔒 Mensaje cerrado · se abre el {fechaLarga(m.abreEn)}
+                        <span className="block text-xs text-slate-400">Ni tú puedes leerlo antes. Decide por el nombre de quien lo envía.</span>
+                      </p>
+                    ) : m.cerrado ? (
+                      <p className="mt-1 text-sm text-amber-100/90">🎁 Mensaje de Navidad · ábrelo en el árbol para leerlo</p>
+                    ) : (
+                      <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-200">{m.texto}</p>
+                    )}
                     <div className="mt-2 flex flex-wrap gap-2 text-xs">
                       {m.estado !== "aprobado" && (
                         <button type="button" disabled={ocupado === m.id} onClick={() => accion(m.id, () => repo.cambiarEstado(m.id, "aprobado"))} className="chip-ok">

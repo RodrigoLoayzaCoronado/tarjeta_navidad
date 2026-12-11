@@ -4,10 +4,13 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { prepararFoto } from "@/lib/avatar";
 import { DECORADOS, decoradoDisponible, LIMITE_NOMBRE, LIMITE_TEXTO } from "@/lib/catalogo";
+import { fechaLarga, proximaNavidad } from "@/lib/navidad";
 import type { Repo } from "@/lib/repo";
 import type { Arbol, Mensaje, Sesion } from "@/lib/tipos";
 import { Avatar } from "./Avatar";
 import { Hoja } from "./Hoja";
+import { BotonGoogle } from "./BotonGoogle";
+import { CuentaRegresiva, useAhora } from "./TarjetaMensaje";
 
 type Paso = "decorado" | "mensaje" | "listo";
 
@@ -30,10 +33,12 @@ function errorAlEnviar(e: unknown): string {
   if (/arbol lleno/i.test(m)) return "Este árbol ya está lleno de mensajes. ¡Gracias por querer participar!";
   if (/demasiados mensajes/i.test(m)) return "Hay muchos mensajes llegando a la vez. Intenta en un minuto.";
   if (/decorado bloqueado/i.test(m)) return "Ese decorado no está disponible en este árbol. Elige otro.";
+  if (/fecha de apertura/i.test(m)) return "La fecha de tu equipo parece incorrecta. Revísala o envía el mensaje visible.";
+  if (/cerrado|abre_en|mensajes_cerrados/i.test(m)) return "Este árbol aún no admite mensajes cerrados. Envíalo visible.";
   return "No se pudo enviar. Intenta de nuevo.";
 }
 
-function leerBorrador(): { decoradoId?: string; texto?: string } | null {
+function leerBorrador(): { decoradoId?: string; texto?: string; cerrado?: boolean } | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = sessionStorage.getItem(CLAVE_BORRADOR);
@@ -49,12 +54,15 @@ export function ModalMensaje({ abierta, onCerrar, arbol, repo, sesion, onEnviado
   const [decoradoId, setDecoradoId] = useState<string | null>(borrador?.decoradoId ?? null);
   const [nombre, setNombre] = useState("");
   const [texto, setTexto] = useState(borrador?.texto ?? "");
+  const [cerrado, setCerrado] = useState(!!borrador?.cerrado);
+  const [navidad] = useState(proximaNavidad);
   const [foto, setFoto] = useState<Blob | null>(null);
   const [vistaFoto, setVistaFoto] = useState<string | null>(null);
   const [otraIdentidad, setOtraIdentidad] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Mensaje | null>(null);
+  const ahora = useAhora(abierta && paso === "listo" && !!resultado?.cerrado);
   const inputFoto = useRef<HTMLInputElement>(null);
 
   // Con sesion de Google se publica con su nombre y foto (salvo que elija otra identidad)
@@ -70,7 +78,7 @@ export function ModalMensaje({ abierta, onCerrar, arbol, repo, sesion, onEnviado
   }, []);
 
   const entrarConGoogle = () => {
-    sessionStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ decoradoId, texto }));
+    sessionStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ decoradoId, texto, cerrado }));
     repo.entrarConGoogle().catch((e) => {
       sessionStorage.removeItem(CLAVE_BORRADOR);
       setError(e instanceof Error ? e.message : "No se pudo iniciar sesión con Google");
@@ -83,6 +91,7 @@ export function ModalMensaje({ abierta, onCerrar, arbol, repo, sesion, onEnviado
       setPaso("decorado");
       setDecoradoId(null);
       setTexto("");
+      setCerrado(false);
       setResultado(null);
     }
   };
@@ -114,6 +123,8 @@ export function ModalMensaje({ abierta, onCerrar, arbol, repo, sesion, onEnviado
         texto: texto.slice(0, LIMITE_TEXTO),
         foto: usarGoogle ? null : foto,
         avatarUrl: usarGoogle && sesion ? sesion.avatarUrl : null,
+        cerrado,
+        abreEn: cerrado ? proximaNavidad().toISOString() : null,
       });
       setResultado(m);
       setPaso("listo");
@@ -211,9 +222,7 @@ export function ModalMensaje({ abierta, onCerrar, arbol, repo, sesion, onEnviado
             <div className="flex flex-col gap-3">
               {repo.modo === "supabase" && !sesion && (
                 <>
-                  <button type="button" onClick={entrarConGoogle} className="boton-claro w-full">
-                    <span aria-hidden className="text-lg">G</span> Continuar con Google
-                  </button>
+                  <BotonGoogle onClick={entrarConGoogle} />
                   <p className="text-center text-xs text-slate-400">o escribe tu nombre y sube una foto</p>
                 </>
               )}
@@ -269,13 +278,46 @@ export function ModalMensaje({ abierta, onCerrar, arbol, repo, sesion, onEnviado
             </span>
           </label>
 
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm text-slate-300">¿Cuándo se podrá leer?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  [false, "✨", "Ahora", "Visible apenas se publique"],
+                  [true, "🔒", "En Navidad", `Cerrado hasta el ${fechaLarga(navidad).replace(/ de \d{4}$/, "")}`],
+                ] as const
+              ).map(([valor, icono, titulo, detalle]) => (
+                <label
+                  key={titulo}
+                  className={`flex cursor-pointer flex-col rounded-2xl border p-3 transition ${
+                    cerrado === valor ? "border-amber-300 bg-amber-300/10" : "border-white/10 bg-white/[0.03] hover:border-amber-200/40"
+                  }`}
+                >
+                  <input type="radio" name="entrega" className="sr-only" checked={cerrado === valor} onChange={() => setCerrado(valor)} />
+                  <span className="text-sm font-semibold text-slate-100">
+                    <span aria-hidden>{icono}</span> {titulo}
+                  </span>
+                  <span className="mt-0.5 text-xs leading-snug text-slate-400">{detalle}</span>
+                </label>
+              ))}
+            </div>
+            {cerrado && (
+              <p className="rounded-xl bg-amber-300/[0.07] px-3 py-2 text-xs leading-snug text-amber-100/90">
+                Tu decorado colgará en el árbol con un candado y una cuenta regresiva. Nadie, ni siquiera el dueño del árbol,
+                podrá leerlo hasta la Navidad (25 de diciembre a las 00:00).
+              </p>
+            )}
+          </fieldset>
+
           {error && <p className="rounded-xl bg-red-500/15 px-3 py-2 text-sm text-red-200">{error}</p>}
 
           <button type="submit" disabled={!valido || enviando} className="boton-dorado w-full">
-            {enviando ? "Colgando…" : "Colgar en el árbol"}
+            {enviando ? "Colgando…" : cerrado ? "Colgar mensaje cerrado 🔒" : "Colgar en el árbol"}
           </button>
           <p className="text-center text-[11px] leading-snug text-slate-500">
-            Tu nombre, tu foto y tu mensaje serán visibles para quienes visiten este árbol.
+            {cerrado
+              ? "Tu nombre y tu foto serán visibles; el mensaje, solo desde Navidad."
+              : "Tu nombre, tu foto y tu mensaje serán visibles para quienes visiten este árbol."}
           </p>
         </form>
       )}
@@ -283,6 +325,12 @@ export function ModalMensaje({ abierta, onCerrar, arbol, repo, sesion, onEnviado
       {paso === "listo" && resultado && (
         <div className="flex flex-col items-center gap-4 py-2 text-center">
           <Image src={`/decorados/${resultado.decoradoId}.png`} alt="" width={120} height={120} className="drop-shadow-[0_0_24px_rgba(251,191,36,0.45)]" />
+          {resultado.cerrado && resultado.abreEn && (
+            <div className="w-full">
+              <p className="mb-2 text-sm text-amber-100">🔒 Tu mensaje se abrirá en Navidad</p>
+              <CuentaRegresiva hasta={resultado.abreEn} ahora={ahora} compacta />
+            </div>
+          )}
           {resultado.estado === "aprobado" ? (
             <p className="text-slate-200">¡Tu decorado ya brilla en el árbol! Pasa el cursor sobre él para ver tu mensaje.</p>
           ) : (

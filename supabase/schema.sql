@@ -1,4 +1,4 @@
--- Instalacion nueva: ejecuta este archivo y luego, en orden, supabase/migraciones/001_*.sql y 002_*.sql.
+-- Instalacion nueva: ejecuta este archivo y luego, en orden, supabase/migraciones/001_*.sql, 002_*.sql y 003_*.sql.
 -- =====================================================================
 -- Arbol de mensajes navidenos - esquema Supabase
 -- Ejecutar completo en: Supabase > SQL Editor > New query.

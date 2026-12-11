@@ -5,7 +5,7 @@ export async function tituloPublico(slug: string): Promise<string | null> {
   "use cache";
   cacheLife("minutes");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const clave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const clave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY; // la integracion de Vercel puede usar cualquiera de los dos nombres
   if (!url || !clave) return slug === "novamark" ? "El árbol de NOVAMARK" : null;
   try {
     const r = await fetch(

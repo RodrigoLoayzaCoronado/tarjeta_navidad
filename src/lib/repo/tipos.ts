@@ -13,6 +13,8 @@ export interface Repo {
   /** Visitantes reciben solo aprobados; el dueno recibe todos (lo decide el backend). */
   listarMensajes(arbolId: string): Promise<Mensaje[]>;
   crearMensaje(nuevo: NuevoMensaje): Promise<Mensaje>;
+  /** Texto de un mensaje cerrado; null si aun no llega su fecha (lo decide el backend). */
+  textoCerrado(id: string): Promise<string | null>;
   cambiarEstado(id: string, estado: EstadoMensaje): Promise<void>;
   eliminarMensaje(id: string): Promise<void>;
   actualizarArbol(id: string, cambios: { titulo?: string; moderacion?: Moderacion }): Promise<void>;
