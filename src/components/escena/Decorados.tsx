@@ -23,8 +23,8 @@ interface Props {
   onActivar: (id: string | null, fijar?: boolean) => void;
 }
 
-/** Los decorados se ven mas grandes en la web que en Blender para que se lean desde lejos. */
-const ESCALA_WEB = 1.5;
+/** Tamano de los decorados respecto al modelo de Blender. Ademas heredan la escala del arbol (crecen con el). */
+const ESCALA_WEB = 0.85;
 
 // objetos temporales reutilizados en cada cuadro
 const OBJ_TMP = new THREE.Object3D();
