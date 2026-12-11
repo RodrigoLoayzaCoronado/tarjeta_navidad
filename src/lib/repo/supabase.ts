@@ -4,9 +4,9 @@
  * el cliente no puede aprobar, elegir slot ni usar decorados bloqueados.
  */
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
-import type { Plan } from "../planes";
-import type { Arbol, Mensaje, Sesion } from "../tipos";
-import type { EventoMensaje, Repo } from "./tipos";
+import { aInfoPlan, IDS_PLANES, type InfoPlan, type Plan, PLANES, planVigente } from "../planes";
+import type { AjustesPago, Arbol, Mensaje, Pedido, Sesion } from "../tipos";
+import type { AdminApi, ArbolAdmin, EventoMensaje, Repo } from "./tipos";
 
 interface FilaMensaje {
   id: string;
@@ -29,20 +29,32 @@ interface FilaArbol {
   owner_id: string | null;
   nivel: number;
   plan: Plan;
+  plan_hasta?: string | null;
   moderacion: Arbol["moderacion"];
   arbol_decorados: { decorado_id: string }[] | null;
 }
 
-const COLUMNAS_ARBOL = "id, slug, titulo, owner_id, nivel, plan, moderacion, arbol_decorados(decorado_id)";
+const COLUMNAS_ARBOL_BASE = "id, slug, titulo, owner_id, nivel, plan, moderacion, arbol_decorados(decorado_id)";
+const COLUMNAS_ARBOL = `${COLUMNAS_ARBOL_BASE}, plan_hasta`;
 
-function aArbol(f: FilaArbol): Arbol {
+/** Error de columna/tabla/funcion inexistente: la base aun no tiene alguna migracion. */
+function faltaMigracion(e: { code?: string; message?: string } | null): boolean {
+  return !!e && ["42703", "42P01", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(e.code ?? "");
+}
+
+function aArbol(f: FilaArbol, planes: Record<Plan, InfoPlan>): Arbol {
+  const contratado = f.plan ?? "gratis";
+  const plan = planVigente(contratado, f.plan_hasta ?? null);
   return {
     id: f.id,
     slug: f.slug,
     titulo: f.titulo,
     ownerId: f.owner_id,
     nivel: f.nivel,
-    plan: f.plan ?? "gratis",
+    plan,
+    planContratado: contratado,
+    planHasta: f.plan_hasta ?? null,
+    infoPlan: planes[plan] ?? PLANES[plan],
     moderacion: f.moderacion,
     desbloqueados: (f.arbol_decorados ?? []).map((r) => r.decorado_id),
   };
@@ -72,6 +84,54 @@ function aMensaje(f: FilaMensaje): Mensaje {
   };
 }
 
+interface FilaPedido {
+  id: string;
+  codigo: string;
+  estado: Pedido["estado"];
+  plan_id: Plan;
+  monto: number | string | null;
+  moneda: string;
+  metodo: string | null;
+  referencia: string | null;
+  notas: string | null;
+  origen: Pedido["origen"];
+  creado_en: string;
+  pagado_en: string | null;
+  vence_en: string | null;
+  arbol_id: string | null;
+  slug?: string | null;
+  titulo?: string | null;
+  correo?: string | null;
+}
+
+function aPedido(f: FilaPedido): Pedido {
+  return {
+    id: f.id,
+    codigo: f.codigo,
+    estado: f.estado,
+    planId: f.plan_id,
+    monto: f.monto === null ? null : Number(f.monto),
+    moneda: f.moneda,
+    metodo: f.metodo,
+    referencia: f.referencia,
+    notas: f.notas,
+    origen: f.origen,
+    creadoEn: f.creado_en,
+    pagadoEn: f.pagado_en,
+    venceEn: f.vence_en,
+    arbolId: f.arbol_id,
+    slug: f.slug,
+    titulo: f.titulo,
+    correo: f.correo,
+  };
+}
+
+const AJUSTES_RESPALDO: AjustesPago = {
+  instrucciones: "Escríbenos con tu código de pedido y te enviamos los datos para pagar.",
+  whatsapp: "",
+  correo: "",
+};
+
 function aSesion(u: User | null | undefined): Sesion | null {
   if (!u) return null;
   const meta = u.user_metadata ?? {};
@@ -88,17 +148,151 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
     auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true },
   });
 
+  /** Planes de la base (se piden una vez); si falta la migracion 004, los de respaldo. */
+  let planesCache: Promise<Record<Plan, InfoPlan>> | null = null;
+  const planesMapa = () => {
+    planesCache ??= (async () => {
+      const { data, error } = await sb.from("planes").select("*");
+      if (error || !data?.length) return { ...PLANES };
+      const mapa = { ...PLANES };
+      for (const f of data) mapa[f.id as Plan] = aInfoPlan(f);
+      return mapa;
+    })();
+    return planesCache;
+  };
+
+  /** Arboles con plan_hasta; sin la migracion 004, con las columnas anteriores. */
+  const leerArboles = async (filtro: (q: ReturnType<typeof consultaArboles>) => ReturnType<typeof consultaArboles>) => {
+    let { data, error } = await filtro(consultaArboles(COLUMNAS_ARBOL));
+    if (faltaMigracion(error)) ({ data, error } = await filtro(consultaArboles(COLUMNAS_ARBOL_BASE)));
+    if (error) throw error;
+    const planes = await planesMapa();
+    return ((data ?? []) as unknown as FilaArbol[]).map((f) => aArbol(f, planes));
+  };
+  const consultaArboles = (cols: string) => sb.from("arboles").select(cols);
+
+  const rpc = async <T>(fn: string, args?: Record<string, unknown>): Promise<T> => {
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw error;
+    return data as T;
+  };
+
+  const admin: AdminApi = {
+    async esSuperadmin() {
+      const { data, error } = await sb.rpc("es_superadmin");
+      return !error && data === true;
+    },
+    async resumen() {
+      const r = await rpc<Record<string, unknown>>("admin_resumen");
+      return {
+        arboles: Number(r.arboles ?? 0),
+        cuentas: Number(r.cuentas ?? 0),
+        mensajes: Number(r.mensajes ?? 0),
+        mensajesSemana: Number(r.mensajes_semana ?? 0),
+        porPlan: (r.por_plan ?? {}) as Record<string, number>,
+        pedidosPendientes: Number(r.pedidos_pendientes ?? 0),
+        ingresos: (r.ingresos ?? {}) as Record<string, number>,
+        ingresosMes: (r.ingresos_mes ?? {}) as Record<string, number>,
+        vencenPronto: Number(r.vencen_pronto ?? 0),
+      };
+    },
+    async arboles(buscar) {
+      const filas = await rpc<Record<string, unknown>[]>("admin_arboles", { p_buscar: buscar, p_limite: 200 });
+      return filas.map(
+        (f): ArbolAdmin => ({
+          id: f.id as string,
+          slug: f.slug as string,
+          titulo: f.titulo as string,
+          ownerId: (f.owner_id as string) ?? null,
+          correo: (f.correo as string) ?? null,
+          plan: f.plan as Plan,
+          planVigente: f.plan_vigente as Plan,
+          planHasta: (f.plan_hasta as string) ?? null,
+          mensajes: Number(f.mensajes ?? 0),
+          desbloqueados: (f.desbloqueados as string[]) ?? [],
+          creadoEn: f.creado_en as string,
+        }),
+      );
+    },
+    async cambiarPlan(arbolId, plan, hasta, nota) {
+      await rpc("admin_cambiar_plan", { p_arbol: arbolId, p_plan: plan, p_hasta: hasta, p_nota: nota ?? null });
+    },
+    async decorado(arbolId, decoradoId, activar) {
+      await rpc("admin_decorado", { p_arbol: arbolId, p_decorado: decoradoId, p_activar: activar });
+    },
+    async pedidos(estado) {
+      const filas = await rpc<FilaPedido[]>("admin_pedidos", { p_estado: estado, p_limite: 500 });
+      return filas.map(aPedido);
+    },
+    async crearVenta(v) {
+      const f = await rpc<FilaPedido>("admin_crear_pedido", {
+        p_slug: v.slug,
+        p_plan: v.plan,
+        p_monto: v.monto,
+        p_moneda: v.moneda,
+        p_metodo: v.metodo ?? null,
+        p_referencia: v.referencia ?? null,
+        p_notas: v.notas ?? null,
+        p_pagado: v.pagado,
+        p_hasta: v.hasta ?? null,
+      });
+      return aPedido(f);
+    },
+    async marcarPedido(id, estado, extra = {}) {
+      await rpc("admin_marcar_pedido", {
+        p_pedido: id,
+        p_estado: estado,
+        p_metodo: extra.metodo ?? null,
+        p_referencia: extra.referencia ?? null,
+        p_notas: extra.notas ?? null,
+        p_hasta: extra.hasta ?? null,
+      });
+    },
+    async guardarPlan(p) {
+      await rpc("admin_guardar_plan", {
+        p_id: p.id,
+        p_nombre: p.nombre,
+        p_precio: p.precio,
+        p_moneda: p.moneda,
+        p_resumen: p.resumen,
+        p_ventajas: p.ventajas,
+        p_max_mensajes: p.maxMensajes,
+        p_especiales: p.especiales,
+        p_marca: p.marca,
+        p_dias_vigencia: p.diasVigencia,
+        p_visible: p.visible,
+      });
+      planesCache = null;
+    },
+    async guardarAjustes(a) {
+      await rpc("admin_guardar_ajustes", { p_instrucciones: a.instrucciones, p_whatsapp: a.whatsapp, p_correo: a.correo });
+    },
+    async admins() {
+      const filas = await rpc<{ user_id: string; correo: string | null; creado_en: string }[]>("admin_listar_admins");
+      return filas.map((f) => ({ userId: f.user_id, correo: f.correo, creadoEn: f.creado_en }));
+    },
+    async agregarAdmin(correo) {
+      await rpc("admin_agregar_admin", { p_correo: correo });
+    },
+    async quitarAdmin(userId) {
+      await rpc("admin_quitar_admin", { p_user: userId });
+    },
+    async registro() {
+      const filas = await rpc<{ id: number; correo: string | null; accion: string; detalle: Record<string, unknown>; creado_en: string }[]>(
+        "admin_registro",
+        { p_limite: 200 },
+      );
+      return filas.map((f) => ({ id: f.id, correo: f.correo, accion: f.accion, detalle: f.detalle ?? {}, creadoEn: f.creado_en }));
+    },
+  };
+
   return {
     modo: "supabase",
+    admin,
 
     async cargarArbol(slug) {
-      const { data, error } = await sb
-        .from("arboles")
-        .select(COLUMNAS_ARBOL)
-        .eq("slug", slug)
-        .maybeSingle();
-      if (error) throw error;
-      return data ? aArbol(data as FilaArbol) : null;
+      const [a] = await leerArboles((q) => q.eq("slug", slug).limit(1));
+      return a ?? null;
     },
 
     async listarMensajes(arbolId) {
@@ -264,17 +458,37 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
     async misArboles() {
       const { data: u } = await sb.auth.getUser();
       if (!u.user) return [];
-      const { data, error } = await sb
-        .from("arboles")
-        .select(COLUMNAS_ARBOL)
-        .eq("owner_id", u.user.id)
-        .order("creado_en", { ascending: true });
-      if (error) throw error;
-      return (data as FilaArbol[]).map(aArbol);
+      return leerArboles((q) => q.eq("owner_id", u.user.id).order("creado_en", { ascending: true }));
     },
 
     async salir() {
       await sb.auth.signOut();
+    },
+
+    async planes() {
+      const mapa = await planesMapa();
+      return IDS_PLANES.map((id) => mapa[id]).sort((a, b) => a.orden - b.orden);
+    },
+
+    async ajustesPago() {
+      const { data, error } = await sb.from("ajustes_pago").select("instrucciones, whatsapp, correo").maybeSingle();
+      if (error || !data) return AJUSTES_RESPALDO;
+      return data as AjustesPago;
+    },
+
+    async pedidosDeArbol(arbolId) {
+      const { data, error } = await sb.from("pedidos").select("*").eq("arbol_id", arbolId).order("creado_en", { ascending: false });
+      if (faltaMigracion(error)) return [];
+      if (error) throw error;
+      return (data as FilaPedido[]).map(aPedido);
+    },
+
+    async solicitarPlan(arbolId, plan) {
+      return aPedido(await rpc<FilaPedido>("solicitar_plan", { p_arbol: arbolId, p_plan: plan }));
+    },
+
+    async cancelarPedido(id) {
+      await rpc("cancelar_mi_pedido", { p_pedido: id });
     },
   };
 }

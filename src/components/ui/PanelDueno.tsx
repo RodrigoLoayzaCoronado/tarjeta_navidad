@@ -9,8 +9,9 @@ import { Avatar } from "./Avatar";
 import { Hoja } from "./Hoja";
 import { fechaLarga, sigueCerrado } from "@/lib/navidad";
 import { haceCuanto, useAhora } from "./TarjetaMensaje";
+import { MejorarPlan } from "./MejorarPlan";
 
-type Pestana = "mensajes" | "decorados" | "arbol";
+type Pestana = "mensajes" | "decorados" | "plan" | "arbol";
 
 interface Props {
   abierta: boolean;
@@ -66,6 +67,7 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
           [
             ["mensajes", `Mensajes${cuenta("pendiente") ? ` (${cuenta("pendiente")})` : ""}`],
             ["decorados", "Decorados"],
+            ["plan", arbol.plan === "gratis" ? "Mejorar ⭐" : "Mi plan"],
             ["arbol", "Mi árbol"],
           ] as [Pestana, string][]
         ).map(([id, txt]) => (
@@ -181,12 +183,14 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
             })}
           </ul>
           {DECORADOS.some((d) => !decoradoDisponible(d, arbol)) && (
-            <button type="button" disabled className="boton-dorado mt-4 w-full">
-              Desbloquear decorados especiales · próximamente
+            <button type="button" onClick={() => setPestana("plan")} className="boton-dorado mt-4 w-full">
+              Desbloquear decorados especiales
             </button>
           )}
         </section>
       )}
+
+      {pestana === "plan" && <MejorarPlan arbol={arbol} repo={repo} mensajes={mensajes.length} />}
 
       {pestana === "arbol" && (
         <section className="flex flex-col gap-5">
@@ -229,7 +233,7 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
           </fieldset>
 
           <div>
-            <p className="mb-2 text-sm text-slate-400">Mejorar mi árbol · próximamente</p>
+            <p className="mb-2 text-sm text-slate-400">Próximamente</p>
             <ul className="grid gap-2 sm:grid-cols-3">
               {[
                 ["✨", "Luces de colores", "Guirnaldas y efectos de brillo"],

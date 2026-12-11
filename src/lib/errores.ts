@@ -25,6 +25,17 @@ export function textoDeError(e: unknown): string {
     [/link invalido/i, "El link solo puede tener letras, números y guiones (de 3 a 40)."],
     [/3 arboles/i, "Ya tienes 3 árboles, el máximo por cuenta."],
     [/inicia sesion/i, "Tu sesión expiró. Vuelve a entrar."],
+    [/solo superadmin/i, "No tienes permiso de superadmin."],
+    [/plan no disponible/i, "Ese plan no está disponible todavía."],
+    [/no eres el dueno/i, "Solo el dueño del árbol puede hacer esto."],
+    [/pedido no encontrado/i, "No encontramos ese pedido."],
+    [/el pedido ya esta (\w+)/i, "Ese pedido ya fue procesado."],
+    [/solo se cancelan/i, "Solo se pueden cancelar pedidos pendientes."],
+    [/solo se reembolsan/i, "Solo se pueden reembolsar pedidos pagados."],
+    [/arbol inexistente/i, "No existe un árbol con ese link."],
+    [/aun no tiene cuenta/i, "Esa persona todavía no tiene cuenta. Pídele que entre una vez al sitio."],
+    [/quitarte a ti mismo/i, "No puedes quitarte a ti mismo."],
+    [/no se pueden agregar administradores/i, "En la demo no se pueden agregar administradores."],
     [/failed to fetch|network/i, "Sin conexión. Revisa tu internet e inténtalo de nuevo."],
   ];
   if (/external code|external provider/i.test(m)) console.warn("[auth] Google:", msj); // pista para el dueno del sitio en la consola

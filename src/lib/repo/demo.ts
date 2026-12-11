@@ -3,13 +3,63 @@
  * Sirve para desarrollar y probar sin Supabase. "Entrar" crea una sesion de dueno.
  */
 import { DECORADOS } from "../catalogo";
-import { PLANES, SLUGS_RESERVADOS } from "../planes";
-import type { Arbol, Mensaje, Sesion } from "../tipos";
-import type { EventoMensaje, Repo } from "./tipos";
+import { IDS_PLANES, type InfoPlan, type Plan, PLANES, planVigente, SLUGS_RESERVADOS } from "../planes";
+import type { AjustesPago, Arbol, Mensaje, Pedido, Sesion } from "../tipos";
+import type { AdminApi, EventoMensaje, RegistroAdmin, Repo } from "./tipos";
 import { proximaNavidad, sigueCerrado } from "../navidad";
 
 const CLAVE = "arbol-demo-v3";
 const CLAVE_SESION = "arbol-demo-sesion";
+const CLAVE_VENTAS = "arbol-demo-ventas-v1";
+
+/** Planes, pedidos y ajustes de la demo (en la version real viven en Supabase). */
+interface Ventas {
+  planes: Record<Plan, InfoPlan>;
+  ajustes: AjustesPago;
+  pedidos: Pedido[];
+  registro: RegistroAdmin[];
+}
+
+function leerVentas(): Ventas {
+  try {
+    const raw = localStorage.getItem(CLAVE_VENTAS);
+    if (raw) return JSON.parse(raw) as Ventas;
+  } catch {
+    /* se regenera */
+  }
+  const v: Ventas = {
+    planes: {
+      gratis: { ...PLANES.gratis },
+      plus: { ...PLANES.plus, precio: 9.99 },
+      empresa: { ...PLANES.empresa, precio: 49 },
+    },
+    ajustes: {
+      instrucciones: "Escríbenos por WhatsApp con tu código de pedido y te enviamos los datos para pagar por transferencia o QR.",
+      whatsapp: "59170000000",
+      correo: "ventas@ejemplo.com",
+    },
+    pedidos: [],
+    registro: [],
+  };
+  localStorage.setItem(CLAVE_VENTAS, JSON.stringify(v));
+  return v;
+}
+
+function guardarVentas(v: Ventas) {
+  localStorage.setItem(CLAVE_VENTAS, JSON.stringify(v));
+}
+
+/** Arbol con su plan vigente recalculado (vencimiento y limites actuales del plan). */
+function vivo(a: Arbol): Arbol {
+  const contratado = a.planContratado ?? a.plan;
+  const plan = planVigente(contratado, a.planHasta ?? null);
+  return { ...a, plan, planContratado: contratado, planHasta: a.planHasta ?? null, infoPlan: leerVentas().planes[plan] };
+}
+
+function finDePlan(p: InfoPlan, hasta?: string | null): string | null {
+  if (hasta) return hasta;
+  return p.diasVigencia ? new Date(Date.now() + p.diasVigencia * 86400_000).toISOString() : null;
+}
 const DUENO: Sesion = { userId: "demo-dueno", nombre: "NOVAMARK (demo)", avatarUrl: null, email: null };
 
 /** Un arbol con sus mensajes. */
@@ -45,6 +95,9 @@ function semilla(): Almacen {
     ownerId: DUENO.userId,
     nivel: 1,
     plan: "empresa",
+    planContratado: "empresa",
+    planHasta: null,
+    infoPlan: PLANES.empresa,
     moderacion: "previa",
     desbloqueados: DECORADOS.filter((d) => d.nivel === "premium").map((d) => d.id),
   };
@@ -107,10 +160,225 @@ export function crearRepoDemo(): Repo {
     return DUENO;
   };
 
+  const anotar = (v: Ventas, accion: string, detalle: Record<string, unknown>) => {
+    v.registro.unshift({ id: Date.now(), correo: "demo", accion, detalle, creadoEn: new Date().toISOString() });
+    v.registro = v.registro.slice(0, 200);
+  };
+  const aplicarPlan = (arbolId: string, plan: Plan, hasta: string | null) => {
+    const al = leer();
+    const e = buscar(al, (x) => x.arbol.id === arbolId);
+    if (!e) throw new Error("arbol inexistente");
+    e.arbol.plan = plan;
+    e.arbol.planContratado = plan;
+    e.arbol.planHasta = plan === "gratis" ? null : hasta;
+    guardar(al);
+  };
+  const conArbol = (p: Pedido): Pedido => {
+    const e = p.arbolId ? buscar(leer(), (x) => x.arbol.id === p.arbolId) : undefined;
+    return { ...p, slug: e?.arbol.slug ?? null, titulo: e?.arbol.titulo ?? null, correo: e ? "dueno@demo" : null };
+  };
+  const nuevoPedido = (arbolId: string, plan: InfoPlan, origen: Pedido["origen"]): Pedido => ({
+    id: crypto.randomUUID(),
+    codigo: crypto.randomUUID().slice(0, 8).toUpperCase(),
+    estado: "pendiente",
+    planId: plan.id,
+    monto: plan.precio,
+    moneda: plan.moneda,
+    metodo: null,
+    referencia: null,
+    notas: null,
+    origen,
+    creadoEn: new Date().toISOString(),
+    pagadoEn: null,
+    venceEn: null,
+    arbolId,
+  });
+
+  /** En la demo quien entra es dueno y superadmin. */
+  const admin: AdminApi = {
+    async esSuperadmin() {
+      return !!sesionActual();
+    },
+    async resumen() {
+      const al = leer();
+      const v = leerVentas();
+      const arboles = Object.values(al).map((e) => vivo(e.arbol));
+      const sumar = (filtro: (p: Pedido) => boolean) =>
+        v.pedidos.filter((p) => p.estado === "pagado" && filtro(p)).reduce<Record<string, number>>((acc, p) => {
+          acc[p.moneda] = (acc[p.moneda] ?? 0) + (p.monto ?? 0);
+          return acc;
+        }, {});
+      const inicioMes = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+      const todos = Object.values(al).flatMap((e) => e.mensajes);
+      return {
+        arboles: arboles.length,
+        cuentas: new Set(arboles.map((a) => a.ownerId).filter(Boolean)).size,
+        mensajes: todos.length,
+        mensajesSemana: todos.filter((m) => Date.now() - new Date(m.creadoEn).getTime() < 7 * 86400_000).length,
+        porPlan: arboles.reduce<Record<string, number>>((acc, a) => ((acc[a.plan] = (acc[a.plan] ?? 0) + 1), acc), {}),
+        pedidosPendientes: v.pedidos.filter((p) => p.estado === "pendiente").length,
+        ingresos: sumar(() => true),
+        ingresosMes: sumar((p) => !!p.pagadoEn && new Date(p.pagadoEn).getTime() >= inicioMes),
+        vencenPronto: arboles.filter(
+          (a) => a.planContratado !== "gratis" && a.planHasta && new Date(a.planHasta).getTime() - Date.now() < 15 * 86400_000 && new Date(a.planHasta).getTime() > Date.now(),
+        ).length,
+      };
+    },
+    async arboles(buscar) {
+      const q = buscar.trim().toLowerCase();
+      return Object.values(leer())
+        .filter((e) => !q || e.arbol.slug.includes(q) || e.arbol.titulo.toLowerCase().includes(q) || "dueno@demo".includes(q))
+        .map((e) => {
+          const a = vivo(e.arbol);
+          return {
+            id: a.id,
+            slug: a.slug,
+            titulo: a.titulo,
+            ownerId: a.ownerId,
+            correo: a.ownerId ? "dueno@demo" : null,
+            plan: a.planContratado,
+            planVigente: a.plan,
+            planHasta: a.planHasta,
+            mensajes: e.mensajes.length,
+            desbloqueados: a.desbloqueados,
+            creadoEn: e.mensajes[0]?.creadoEn ?? new Date().toISOString(),
+          };
+        });
+    },
+    async cambiarPlan(arbolId, plan, hasta, nota) {
+      aplicarPlan(arbolId, plan, hasta);
+      const v = leerVentas();
+      anotar(v, "cambiar_plan", { arbol: arbolId, plan, hasta, nota });
+      guardarVentas(v);
+    },
+    async decorado(arbolId, decoradoId, activar) {
+      const al = leer();
+      const e = buscar(al, (x) => x.arbol.id === arbolId);
+      if (!e) return;
+      e.arbol.desbloqueados = activar
+        ? [...new Set([...e.arbol.desbloqueados, decoradoId])]
+        : e.arbol.desbloqueados.filter((d) => d !== decoradoId);
+      guardar(al);
+      const v = leerVentas();
+      anotar(v, activar ? "regalar_decorado" : "quitar_decorado", { arbol: arbolId, decorado: decoradoId });
+      guardarVentas(v);
+    },
+    async pedidos(estado) {
+      return leerVentas()
+        .pedidos.filter((p) => !estado || p.estado === estado)
+        .sort((a, b) => Number(b.estado === "pendiente") - Number(a.estado === "pendiente") || b.creadoEn.localeCompare(a.creadoEn))
+        .map(conArbol);
+    },
+    async crearVenta(n) {
+      const e = leer()[n.slug.trim().toLowerCase()];
+      if (!e) throw new Error("arbol inexistente");
+      const v = leerVentas();
+      const plan = v.planes[n.plan];
+      const p = nuevoPedido(e.arbol.id, plan, "admin");
+      Object.assign(p, {
+        monto: n.monto ?? plan.precio,
+        moneda: n.moneda || plan.moneda,
+        metodo: n.metodo || null,
+        referencia: n.referencia || null,
+        notas: n.notas || null,
+      });
+      if (n.pagado) {
+        p.estado = "pagado";
+        p.pagadoEn = new Date().toISOString();
+        p.venceEn = finDePlan(plan, n.hasta);
+        aplicarPlan(e.arbol.id, plan.id, p.venceEn);
+      }
+      v.pedidos.unshift(p);
+      anotar(v, "crear_pedido", { pedido: p.codigo, arbol: n.slug, plan: plan.id, monto: p.monto, pagado: n.pagado });
+      guardarVentas(v);
+      return conArbol(p);
+    },
+    async marcarPedido(id, estado, extra = {}) {
+      const v = leerVentas();
+      const p = v.pedidos.find((x) => x.id === id);
+      if (!p) throw new Error("pedido no encontrado");
+      if (estado === "pagado" && p.estado !== "pendiente" && p.estado !== "cancelado") throw new Error(`el pedido ya esta ${p.estado}`);
+      if (estado === "cancelado" && p.estado !== "pendiente") throw new Error("solo se cancelan pedidos pendientes");
+      if (estado === "reembolsado" && p.estado !== "pagado") throw new Error("solo se reembolsan pedidos pagados");
+      p.estado = estado;
+      p.metodo = extra.metodo || p.metodo;
+      p.referencia = extra.referencia || p.referencia;
+      p.notas = extra.notas || p.notas;
+      if (estado === "pagado") {
+        p.pagadoEn = new Date().toISOString();
+        p.venceEn = finDePlan(v.planes[p.planId], extra.hasta);
+        if (p.arbolId) aplicarPlan(p.arbolId, p.planId, p.venceEn);
+      } else if (estado === "reembolsado" && p.arbolId) {
+        const e = buscar(leer(), (x) => x.arbol.id === p.arbolId);
+        if (e && (e.arbol.planContratado ?? e.arbol.plan) === p.planId) aplicarPlan(p.arbolId, "gratis", null);
+      }
+      anotar(v, `pedido_${estado}`, { pedido: p.codigo, plan: p.planId, monto: p.monto });
+      guardarVentas(v);
+    },
+    async guardarPlan(plan) {
+      const v = leerVentas();
+      v.planes[plan.id] =
+        plan.id === "gratis" ? { ...plan, precio: 0, diasVigencia: null, visible: true } : { ...plan, moneda: plan.moneda.toUpperCase() };
+      anotar(v, "guardar_plan", { plan: plan.id, precio: plan.precio, moneda: plan.moneda });
+      guardarVentas(v);
+    },
+    async guardarAjustes(a) {
+      const v = leerVentas();
+      v.ajustes = { ...a, whatsapp: a.whatsapp.replace(/\D/g, "") };
+      anotar(v, "guardar_ajustes_pago", {});
+      guardarVentas(v);
+    },
+    async admins() {
+      return [{ userId: DUENO.userId, correo: "demo (tú)", creadoEn: new Date().toISOString() }];
+    },
+    async agregarAdmin() {
+      throw new Error("En la demo no se pueden agregar administradores.");
+    },
+    async quitarAdmin() {
+      throw new Error("no puedes quitarte a ti mismo");
+    },
+    async registro() {
+      return leerVentas().registro;
+    },
+  };
+
   return {
     modo: "demo",
+    admin,
+    async planes() {
+      const v = leerVentas();
+      return IDS_PLANES.map((id) => v.planes[id]).sort((a, b) => a.orden - b.orden);
+    },
+    async ajustesPago() {
+      return leerVentas().ajustes;
+    },
+    async pedidosDeArbol(arbolId) {
+      return leerVentas()
+        .pedidos.filter((p) => p.arbolId === arbolId)
+        .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+    },
+    async solicitarPlan(arbolId, planId) {
+      const v = leerVentas();
+      const plan = v.planes[planId];
+      if (!plan || plan.id === "gratis" || !plan.visible || plan.precio === null) throw new Error("plan no disponible");
+      const pendiente = v.pedidos.find((p) => p.arbolId === arbolId && p.estado === "pendiente");
+      if (pendiente?.planId === planId) return pendiente;
+      if (pendiente) pendiente.estado = "cancelado";
+      const p = nuevoPedido(arbolId, plan, "dueno");
+      v.pedidos.unshift(p);
+      guardarVentas(v);
+      return p;
+    },
+    async cancelarPedido(id) {
+      const v = leerVentas();
+      const p = v.pedidos.find((x) => x.id === id && x.estado === "pendiente");
+      if (!p) throw new Error("pedido no encontrado");
+      p.estado = "cancelado";
+      guardarVentas(v);
+    },
     async cargarArbol(slug) {
-      return leer()[slug]?.arbol ?? null;
+      const a = leer()[slug]?.arbol;
+      return a ? vivo(a) : null;
     },
     async listarMensajes(arbolId) {
       const e = buscar(leer(), (x) => x.arbol.id === arbolId);
@@ -122,7 +390,7 @@ export function crearRepoDemo(): Repo {
       const al = leer();
       const e = buscar(al, (x) => x.arbol.id === n.arbolId);
       if (!e) throw new Error("arbol inexistente");
-      const max = PLANES[e.arbol.plan].maxMensajes;
+      const max = vivo(e.arbol).infoPlan.maxMensajes;
       if (max !== null && e.mensajes.length >= max) throw new Error("arbol lleno");
       const m: Mensaje = {
         id: crypto.randomUUID(),
@@ -207,6 +475,9 @@ export function crearRepoDemo(): Repo {
           ownerId: s.userId,
           nivel: 1,
           plan: "gratis",
+          planContratado: "gratis",
+          planHasta: null,
+          infoPlan: PLANES.gratis,
           moderacion: "previa",
           desbloqueados: [],
         },
@@ -219,7 +490,7 @@ export function crearRepoDemo(): Repo {
       const s = sesionActual();
       if (!s) return [];
       return Object.values(leer())
-        .map((e) => e.arbol)
+        .map((e) => vivo(e.arbol))
         .filter((a) => a.ownerId === s.userId);
     },
     async salir() {

@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import { aInfoPlan, IDS_PLANES, type InfoPlan, PLANES } from "./planes";
 
 /** Titulo publico de un arbol para las vistas previas al compartir (cache de minutos). */
 export async function tituloPublico(slug: string): Promise<string | null> {
@@ -17,5 +18,25 @@ export async function tituloPublico(slug: string): Promise<string | null> {
     return filas[0]?.titulo ?? null;
   } catch {
     return null;
+  }
+}
+
+/** Planes para la portada (precios editables desde /admin). Sin la migracion 004, los de respaldo. */
+export async function planesPublicos(): Promise<InfoPlan[]> {
+  "use cache";
+  cacheLife("minutes");
+  const respaldo = IDS_PLANES.map((id) => PLANES[id]);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const clave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !clave || process.env.NEXT_PUBLIC_MODO_DEMO === "1") return respaldo;
+  try {
+    const r = await fetch(`${url.replace(/\/$/, "")}/rest/v1/planes?select=*&order=orden`, {
+      headers: { apikey: clave, Authorization: `Bearer ${clave}` },
+    });
+    if (!r.ok) return respaldo;
+    const filas = (await r.json()) as Parameters<typeof aInfoPlan>[0][];
+    return filas.length ? filas.map(aInfoPlan) : respaldo;
+  } catch {
+    return respaldo;
   }
 }

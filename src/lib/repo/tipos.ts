@@ -1,4 +1,5 @@
-import type { Arbol, EstadoMensaje, Mensaje, Moderacion, NuevoMensaje, Sesion } from "../tipos";
+import type { InfoPlan, Plan } from "../planes";
+import type { AjustesPago, Arbol, EstadoMensaje, EstadoPedido, Mensaje, Moderacion, NuevoMensaje, Pedido, Sesion } from "../tipos";
 
 export type EventoMensaje =
   | { tipo: "nuevo"; mensaje: Mensaje }
@@ -37,4 +38,92 @@ export interface Repo {
   /** Acceso del dueno con correo y contrasena. Devuelve la sesion iniciada. */
   entrarConCorreo(correo: string, clave: string): Promise<Sesion | null>;
   salir(): Promise<void>;
+
+  // --- compra de planes (dueno)
+  /** Planes desde la base (o los de respaldo), ordenados. */
+  planes(): Promise<InfoPlan[]>;
+  ajustesPago(): Promise<AjustesPago>;
+  /** Pedidos del dueno para un arbol, mas recientes primero. */
+  pedidosDeArbol(arbolId: string): Promise<Pedido[]>;
+  solicitarPlan(arbolId: string, plan: Plan): Promise<Pedido>;
+  cancelarPedido(id: string): Promise<void>;
+
+  /** Superadmin */
+  admin: AdminApi;
+}
+
+/** Panel de superadmin (/admin). Todo lo valida la base con es_superadmin(). */
+export interface ResumenAdmin {
+  arboles: number;
+  cuentas: number;
+  mensajes: number;
+  mensajesSemana: number;
+  porPlan: Record<string, number>;
+  pedidosPendientes: number;
+  ingresos: Record<string, number>;
+  ingresosMes: Record<string, number>;
+  vencenPronto: number;
+}
+
+export interface ArbolAdmin {
+  id: string;
+  slug: string;
+  titulo: string;
+  ownerId: string | null;
+  correo: string | null;
+  plan: Plan;
+  planVigente: Plan;
+  planHasta: string | null;
+  mensajes: number;
+  desbloqueados: string[];
+  creadoEn: string;
+}
+
+export interface RegistroAdmin {
+  id: number;
+  correo: string | null;
+  accion: string;
+  detalle: Record<string, unknown>;
+  creadoEn: string;
+}
+
+export interface Administrador {
+  userId: string;
+  correo: string | null;
+  creadoEn: string;
+}
+
+export interface NuevaVenta {
+  slug: string;
+  plan: Plan;
+  monto: number | null;
+  moneda: string;
+  metodo?: string;
+  referencia?: string;
+  notas?: string;
+  /** true: ya pagado, activa el plan ahora */
+  pagado: boolean;
+  /** fin del plan; null = segun los dias de vigencia del plan */
+  hasta?: string | null;
+}
+
+export interface AdminApi {
+  esSuperadmin(): Promise<boolean>;
+  resumen(): Promise<ResumenAdmin>;
+  arboles(buscar: string): Promise<ArbolAdmin[]>;
+  cambiarPlan(arbolId: string, plan: Plan, hasta: string | null, nota?: string): Promise<void>;
+  decorado(arbolId: string, decoradoId: string, activar: boolean): Promise<void>;
+  pedidos(estado: EstadoPedido | null): Promise<Pedido[]>;
+  crearVenta(v: NuevaVenta): Promise<Pedido>;
+  marcarPedido(
+    id: string,
+    estado: Exclude<EstadoPedido, "pendiente">,
+    extra?: { metodo?: string; referencia?: string; notas?: string; hasta?: string | null },
+  ): Promise<void>;
+  guardarPlan(p: InfoPlan): Promise<void>;
+  guardarAjustes(a: AjustesPago): Promise<void>;
+  admins(): Promise<Administrador[]>;
+  agregarAdmin(correo: string): Promise<void>;
+  quitarAdmin(userId: string): Promise<void>;
+  registro(): Promise<RegistroAdmin[]>;
 }

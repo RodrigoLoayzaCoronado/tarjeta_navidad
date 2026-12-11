@@ -1,55 +1,128 @@
 /**
- * Planes del producto. El dueno del arbol paga (pago unico por temporada).
- * Los limites reales se aplican en la base (supabase/migraciones/002_multi_arbol.sql);
- * aqui solo se describen para mostrarlos en la web. Si cambias un limite, cambia ambos.
+ * Planes (paquetes) del producto. El dueno del arbol paga (pago unico por temporada).
+ * La fuente de verdad es la tabla `planes` (la edita el superadmin en /admin; ver
+ * supabase/migraciones/004_superadmin_ventas.sql). PLANES es solo el respaldo mientras
+ * esa migracion no este aplicada, y los datos del modo demo.
  */
 export type Plan = "gratis" | "plus" | "empresa";
+export const IDS_PLANES: Plan[] = ["gratis", "plus", "empresa"];
 
 export interface InfoPlan {
   id: Plan;
   nombre: string;
-  /** Precio a mostrar, p. ej. "US$ 7". null = aun sin precio ("Próximamente"). */
-  precio: string | null;
+  /** null = aun sin precio ("Próximamente"); el plan gratis vale 0 */
+  precio: number | null;
+  moneda: string;
   resumen: string;
+  ventajas: string[];
   /** null = sin limite */
   maxMensajes: number | null;
+  /** decorados especiales incluidos */
   especiales: boolean;
-  marcaNovamark: boolean;
-  ventajas: string[];
+  /** muestra "Hecho con NOVAMARK" en el arbol */
+  marca: boolean;
+  /** dias que dura el plan desde el pago; null = no vence */
+  diasVigencia: number | null;
+  /** se ofrece en la web */
+  visible: boolean;
+  orden: number;
 }
 
 export const PLANES: Record<Plan, InfoPlan> = {
   gratis: {
     id: "gratis",
     nombre: "Gratis",
-    precio: "Gratis",
+    precio: 0,
+    moneda: "USD",
     resumen: "Para probar y compartir con los tuyos.",
+    ventajas: ["Árbol 3D animado", "12 decorados básicos", "Hasta 30 mensajes", "Revisas cada mensaje antes de publicarlo"],
     maxMensajes: 30,
     especiales: false,
-    marcaNovamark: true,
-    ventajas: ["Árbol 3D animado", "12 decorados básicos", "Hasta 30 mensajes", "Revisas cada mensaje antes de publicarlo"],
+    marca: true,
+    diasVigencia: null,
+    visible: true,
+    orden: 1,
   },
   plus: {
     id: "plus",
     nombre: "Plus",
     precio: null,
+    moneda: "USD",
     resumen: "Para familias, grupos de amigos y equipos.",
+    ventajas: ["Todo lo del plan Gratis", "Los 20 decorados, incluidos los especiales", "Mensajes ilimitados", "Sin marca NOVAMARK"],
     maxMensajes: null,
     especiales: true,
-    marcaNovamark: false,
-    ventajas: ["Todo lo del plan Gratis", "Los 20 decorados, incluidos los especiales", "Mensajes ilimitados", "Sin marca NOVAMARK"],
+    marca: false,
+    diasVigencia: 365,
+    visible: true,
+    orden: 2,
   },
   empresa: {
     id: "empresa",
     nombre: "Empresa",
     precio: null,
+    moneda: "USD",
     resumen: "Para marcas que saludan a clientes y colaboradores.",
+    ventajas: ["Todo lo del plan Plus", "Logo y colores de tu marca", "Decorado con tu logo", "Varios administradores"],
     maxMensajes: null,
     especiales: true,
-    marcaNovamark: false,
-    ventajas: ["Todo lo del plan Plus", "Logo y colores de tu marca", "Decorado con tu logo", "Varios administradores"],
+    marca: false,
+    diasVigencia: 365,
+    visible: true,
+    orden: 3,
   },
 };
+
+/** Fila de la tabla `planes` -> InfoPlan */
+export function aInfoPlan(f: {
+  id: string;
+  nombre: string;
+  precio: number | string | null;
+  moneda: string;
+  resumen: string;
+  ventajas: string[] | null;
+  max_mensajes: number | null;
+  especiales: boolean;
+  marca: boolean;
+  dias_vigencia: number | null;
+  visible: boolean;
+  orden: number;
+}): InfoPlan {
+  return {
+    id: f.id as Plan,
+    nombre: f.nombre,
+    precio: f.precio === null ? null : Number(f.precio),
+    moneda: f.moneda,
+    resumen: f.resumen,
+    ventajas: f.ventajas ?? [],
+    maxMensajes: f.max_mensajes,
+    especiales: f.especiales,
+    marca: f.marca,
+    diasVigencia: f.dias_vigencia,
+    visible: f.visible,
+    orden: f.orden,
+  };
+}
+
+/** "Gratis", "Próximamente" o "US$ 9,99" */
+export function precioTexto(p: Pick<InfoPlan, "id" | "precio" | "moneda">): string {
+  if (p.id === "gratis" || p.precio === 0) return "Gratis";
+  if (p.precio === null) return "Próximamente";
+  return dinero(p.precio, p.moneda);
+}
+
+export function dinero(monto: number, moneda: string): string {
+  try {
+    return new Intl.NumberFormat("es", { style: "currency", currency: moneda, maximumFractionDigits: monto % 1 ? 2 : 0 }).format(monto);
+  } catch {
+    return `${moneda} ${monto}`; // moneda no estandar (p. ej. "Bs")
+  }
+}
+
+/** Plan que rige hoy: si vencio, vuelve a gratis (igual que plan_vigente() en la base). */
+export function planVigente(plan: Plan, hasta: string | null, ahora = Date.now()): Plan {
+  return hasta && new Date(hasta).getTime() < ahora ? "gratis" : plan;
+}
 
 export const MAX_ARBOLES_POR_CUENTA = 3;
 

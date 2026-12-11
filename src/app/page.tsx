@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { BotonSesion } from "@/components/registro/BotonSesion";
 import { DECORADOS } from "@/lib/catalogo";
-import { PLANES, type Plan } from "@/lib/planes";
+import { precioTexto } from "@/lib/planes";
+import { planesPublicos } from "@/lib/servidor";
 
 const PASOS = [
   { n: "1", titulo: "Crea tu árbol", texto: "Ponle nombre y elige tu link. Es gratis y toma un minuto." },
@@ -35,9 +36,9 @@ const PREGUNTAS = [
   },
 ];
 
-const ORDEN_PLANES: Plan[] = ["gratis", "plus", "empresa"];
 
-export default function Inicio() {
+export default async function Inicio() {
+  const planes = (await planesPublicos()).filter((p) => p.visible);
   const basicos = DECORADOS.filter((d) => d.nivel === "basico").length;
   const especiales = DECORADOS.length - basicos;
 
@@ -158,8 +159,8 @@ export default function Inicio() {
           <p className="mt-3 text-slate-300">Pago único por temporada. Empieza gratis y mejora cuando quieras.</p>
         </div>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
-          {ORDEN_PLANES.map((id) => {
-            const p = PLANES[id];
+          {planes.map((p) => {
+            const id = p.id;
             const destacado = id === "plus";
             return (
               <div
@@ -171,7 +172,10 @@ export default function Inicio() {
                   {destacado && <span className="rounded-full bg-amber-300 px-2 py-0.5 text-xs font-bold text-slate-950">Popular</span>}
                 </div>
                 <p className="mt-1 text-sm text-slate-400">{p.resumen}</p>
-                <p className="mt-4 font-display text-3xl text-amber-100">{p.precio ?? "Próximamente"}</p>
+                <p className="mt-4 font-display text-3xl text-amber-100">
+                  {precioTexto(p)}
+                  {p.precio && p.id !== "gratis" ? <span className="ml-1 font-sans text-sm text-slate-400">/ temporada</span> : null}
+                </p>
                 <ul className="mt-5 flex flex-1 flex-col gap-2 text-sm text-slate-200">
                   {p.ventajas.map((v) => (
                     <li key={v} className="flex gap-2">

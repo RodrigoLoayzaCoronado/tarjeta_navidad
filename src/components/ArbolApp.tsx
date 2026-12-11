@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MENSAJES_ARBOL_COMPLETO } from "@/lib/catalogo";
 import { infoNivel } from "@/lib/niveles";
-import { PLANES } from "@/lib/planes";
 import { type EventoMensaje, obtenerRepo, type Repo } from "@/lib/repo";
 import type { Arbol, Mensaje, Sesion } from "@/lib/tipos";
 import { escalaCrecimiento } from "./escena/modeloArbol";
@@ -266,7 +265,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
           {aviso}
         </div>
       )}
-      {arbol && PLANES[arbol.plan].marcaNovamark && (
+      {arbol && arbol.infoPlan.marca && (
         <Link
           href="/"
           className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] text-slate-400 hover:text-amber-100 md:bottom-2"

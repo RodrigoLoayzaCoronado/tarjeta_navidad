@@ -43,8 +43,8 @@ export function nodoDecorado(id: string): string {
 }
 
 /** Basicos siempre; especiales con plan de pago o desbloqueo puntual. */
-export function decoradoDisponible(d: Decorado, arbol: Pick<Arbol, "plan" | "desbloqueados">): boolean {
-  return d.nivel === "basico" || arbol.plan !== "gratis" || arbol.desbloqueados.includes(d.id);
+export function decoradoDisponible(d: Decorado, arbol: Pick<Arbol, "infoPlan" | "desbloqueados">): boolean {
+  return d.nivel === "basico" || arbol.infoPlan.especiales || arbol.desbloqueados.includes(d.id);
 }
 
 /** Mensajes aprobados necesarios para que el arbol llegue a su tamano completo. */
