@@ -1,5 +1,6 @@
 "use client";
 
+import { BotonCrearFlotante } from "@/components/ui/BotonCrearFlotante";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -266,12 +267,17 @@ export default function ArbolApp({ slug }: { slug: string }) {
         </div>
       )}
       {arbol && arbol.infoPlan.marca && (
-        <Link
-          href="/"
-          className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] text-slate-400 hover:text-amber-100 md:bottom-2"
-        >
-          Hecho con NOVAMARK · <span className="underline">Crea tu árbol gratis</span>
-        </Link>
+        <>
+          <a
+            href="https://novamark.site/"
+            target="_blank"
+            rel="noopener"
+            className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-950/60 px-2.5 py-0.5 text-[11px] text-slate-300 backdrop-blur-sm hover:text-amber-100 md:bottom-2"
+          >
+            Designed and developed by <span className="font-semibold underline underline-offset-2">NOVAMARK</span>
+          </a>
+          {!esDueno && !modal && <BotonCrearFlotante />}
+        </>
       )}
       {repo?.modo === "demo" && (
         <p className="absolute bottom-1 right-2 hidden text-[10px] text-slate-500 md:block">Modo demo · datos locales</p>

@@ -239,7 +239,10 @@ export default async function Inicio() {
       </section>
 
       <footer className="border-t border-white/10 py-8 text-center text-sm text-slate-500">
-        Hecho con cariño por <span className="text-slate-300">NOVAMARK</span>
+        Designed and developed by{" "}
+        <a href="https://novamark.site/" target="_blank" rel="noopener" className="font-semibold text-slate-300 underline-offset-2 hover:text-amber-100 hover:underline">
+          NOVAMARK
+        </a>
       </footer>
     </main>
   );

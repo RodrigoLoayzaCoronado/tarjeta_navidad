@@ -158,7 +158,7 @@ function EditorPlan({ plan }: { plan: InfoPlan }) {
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={marca} onChange={(e) => setMarca(e.target.checked)} className="accent-amber-300" />
-          Muestra “Hecho con NOVAMARK”
+          Muestra “Designed and developed by NOVAMARK” y el botón “Crea tu arbolito”
         </label>
         {!gratis && (
           <label className="flex items-center gap-2">

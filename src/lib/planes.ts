@@ -21,7 +21,7 @@ export interface InfoPlan {
   decorados: string[] | null;
   /** incluye algun decorado especial (informativo; lo calcula la base) */
   especiales: boolean;
-  /** muestra "Hecho con NOVAMARK" en el arbol */
+  /** muestra "Designed and developed by NOVAMARK" y el boton "Crea tu arbolito" en el arbol */
   marca: boolean;
   /** dias que dura el plan desde el pago; null = no vence */
   diasVigencia: number | null;
