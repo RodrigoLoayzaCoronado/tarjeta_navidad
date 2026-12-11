@@ -86,7 +86,7 @@ export function ModalRegalar({
           </a>
         ) : (
           <p className="rounded-2xl bg-white/5 px-4 py-3 text-center text-sm text-slate-300">
-            Por ahora {nombre} no está recibiendo regalos. ¡Déjale un mensaje en su árbol! 🎄
+            {nombre} aún no activó su WhatsApp para recibir regalos. Mientras tanto, ¡déjale un mensaje en su árbol! 🎄
           </p>
         )}
       </div>
@@ -108,7 +108,7 @@ export function TarjetaRegalo({
   regalo: Regalo | null;
   arbol: Arbol;
   onCerrar: () => void;
-  onRegalar: (() => void) | null;
+  onRegalar: () => void;
 }) {
   const figura = regalo ? FIGURA_POR_ID[regalo.figura] : null;
   const monto = regalo && regalo.mostrarMonto ? montoRegalo(regalo.monto, regalo.moneda) : null;
@@ -130,11 +130,9 @@ export function TarjetaRegalo({
               <figcaption className="mt-2 text-sm text-slate-400">— {nombreParaRegalos(arbol)}</figcaption>
             </figure>
           )}
-          {onRegalar && (
-            <button type="button" onClick={onRegalar} className="boton-dorado mt-5 w-full">
-              🎁 Yo también quiero hacerle un regalo
-            </button>
-          )}
+          <button type="button" onClick={onRegalar} className="boton-dorado mt-5 w-full">
+            🎁 Yo también quiero hacerle un regalo
+          </button>
         </div>
       )}
     </Hoja>

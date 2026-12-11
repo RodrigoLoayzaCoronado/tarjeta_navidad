@@ -127,13 +127,15 @@ export default function ArbolApp({ slug }: { slug: string }) {
     setPestanaPanel(p);
     setPanel(true);
   };
-  // el visitante regala si el dueno lo activo; el dueno, si aun no, va a configurarlo
-  const onRegalar = useMemo(() => {
-    if (!arbol) return undefined;
-    if (arbol.regalosActivos) return () => setRegalar(true);
-    if (esDueno) return () => abrirPanel("regalos");
-    return undefined;
-  }, [arbol, esDueno]);
+  // todos pueden tocar un regalo libre; el dueno que aun no lo configuro va a su panel
+  const configurado = !!arbol?.regalosActivos;
+  const onRegalar = useCallback(() => {
+    if (esDueno && !configurado) {
+      setPestanaPanel("regalos");
+      setPanel(true);
+    } else setRegalar(true);
+  }, [esDueno, configurado]);
+  const cuposRegalos = maxRegalos ?? Math.max(25, regalos.length);
   const onTocarRegalo = useCallback((id: string) => setRegaloAbierto(id), []);
   const visibles = useMemo(() => mensajes.filter((m) => m.estado === "aprobado" && m.slot >= 0), [mensajes]);
   const pendientes = mensajes.filter((m) => m.estado === "pendiente").length;
@@ -211,6 +213,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
           regaloActivoId={regaloAbierto}
           onTocarRegalo={onTocarRegalo}
           onRegalar={onRegalar}
+          cuposRegalos={cuposRegalos}
         />
       </div>
 
@@ -322,7 +325,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
         <p className="text-center text-xs text-slate-300/80">
           <span className="hidden md:inline">Pasa el cursor sobre un decorado para leer su mensaje</span>
           <span className="md:hidden">Toca un decorado para leer su mensaje</span>
-          {arbol?.regalosActivos && !esDueno && <span> · 🎁 Toca un regalo para hacerle uno</span>}
+          {arbol && !esDueno && <span> · 🎁 Toca un regalo para hacerle uno</span>}
         </p>
         <button
           type="button"
@@ -449,14 +452,10 @@ export default function ArbolApp({ slug }: { slug: string }) {
             regalo={regaloElegido}
             arbol={arbol}
             onCerrar={() => setRegaloAbierto(null)}
-            onRegalar={
-              arbol.regalosActivos
-                ? () => {
-                    setRegaloAbierto(null);
-                    setRegalar(true);
-                  }
-                : null
-            }
+            onRegalar={() => {
+              setRegaloAbierto(null);
+              onRegalar();
+            }}
           />
         </>
       )}

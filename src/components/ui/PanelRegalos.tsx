@@ -147,7 +147,7 @@ export function PanelRegalos({
           <span>
             <span className="block font-semibold text-slate-100">Recibir regalos por WhatsApp</span>
             <span className="text-xs text-slate-400">
-              Los regalos, el duende y el muñeco bajo tu árbol se vuelven botones: al tocarlos, te escriben por WhatsApp para pedirte tu QR.
+              Tu árbol muestra {arbol.infoPlan.maxRegalos ?? "todos los"} regalos que tus visitantes pueden tocar. Con tu WhatsApp activo, al tocarlos te escriben para pedirte tu QR.
             </span>
           </span>
           <input

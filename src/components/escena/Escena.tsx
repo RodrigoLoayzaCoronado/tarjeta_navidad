@@ -7,7 +7,7 @@ import {
   PerformanceMonitor,
   useGLTF,
 } from "@react-three/drei";
-import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -16,7 +16,7 @@ import { Decorados } from "./Decorados";
 import { Luces } from "./Luces";
 import { BASE_Y, DRACO, prepararArbol, URL_ARBOL } from "./modeloArbol";
 import { Nieve } from "./Nieve";
-import { esObjetoRegalo, Regalos } from "./Regalos";
+import { ocultarRegalosDelModelo, Regalos } from "./Regalos";
 
 export interface PropsEscena {
   mensajes: Mensaje[];
@@ -31,7 +31,9 @@ export interface PropsEscena {
   regalos?: Regalo[];
   regaloActivoId?: string | null;
   onTocarRegalo?: (id: string) => void;
-  /** Toque en los regalos, duende o muneco del modelo; sin funcion no son botones. */
+  /** Cuantos regalos se ven bajo el arbol (segun el paquete). */
+  cuposRegalos?: number;
+  /** Toque en un regalo aun libre: "¿Quieres hacerle un regalo?" */
   onRegalar?: () => void;
 }
 
@@ -55,6 +57,7 @@ function Mundo({
   regaloActivoId = null,
   onTocarRegalo,
   onRegalar,
+  cuposRegalos = 0,
 }: PropsEscena) {
   const gltf = useGLTF(URL_ARBOL, DRACO);
   const datos = useMemo(() => prepararArbol(gltf.scene), [gltf.scene]);
@@ -79,40 +82,21 @@ function Mundo({
     g.position.y = BASE_Y * (1 - s);
   });
 
-  // los regalos, el duende y el muneco del modelo funcionan como boton "hacer un regalo"
-  const encimaRegalo = useRef(false);
-  const sobreModelo = (e: ThreeEvent<PointerEvent>) => {
-    if (!onRegalar) return;
-    const es = esObjetoRegalo(e.object);
-    if (es) {
-      e.stopPropagation();
-      encimaRegalo.current = true;
-      document.body.style.cursor = "pointer";
-    } else if (encimaRegalo.current) {
-      // solo se limpia el cursor que puso este manejador (no el de los decorados)
-      encimaRegalo.current = false;
-      document.body.style.cursor = "";
-    }
-  };
-  const tocarModelo = (e: ThreeEvent<MouseEvent>) => {
-    if (!onRegalar || !esObjetoRegalo(e.object)) return;
-    e.stopPropagation();
-    onRegalar();
-  };
+  useEffect(() => ocultarRegalosDelModelo(gltf.scene), [gltf.scene]);
 
   return (
     <>
-      <primitive
-        object={gltf.scene}
-        onPointerMove={sobreModelo}
-        onPointerLeave={() => {
-          if (!encimaRegalo.current) return;
-          encimaRegalo.current = false;
-          document.body.style.cursor = "";
-        }}
-        onClick={tocarModelo}
-      />
-      {onTocarRegalo && <Regalos escena={gltf.scene} regalos={regalos} activoId={regaloActivoId} onTocar={onTocarRegalo} />}
+      <primitive object={gltf.scene} />
+      {onTocarRegalo && onRegalar && (
+        <Regalos
+          escena={gltf.scene}
+          regalos={regalos}
+          cupos={cuposRegalos}
+          activoId={regaloActivoId}
+          onTocar={onTocarRegalo}
+          onRegalar={onRegalar}
+        />
+      )}
       {/* luces y decorados viven dentro del grupo que crece */}
       <primitive object={datos.crecer} ref={crecerRef}>
         <Luces posiciones={datos.luces} />

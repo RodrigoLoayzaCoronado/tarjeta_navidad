@@ -6,13 +6,25 @@ import { memo, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Regalo } from "@/lib/tipos";
 
-/** Objetos del modelo que funcionan como boton "hacer un regalo". */
-export const ES_OBJETO_REGALO = /^(Regalos|Duende|Muneco_Nieve)/;
+/** Figuras del modelo que quedan como decoracion (las figuras de regalo las esquivan). */
+const ES_OBSTACULO = /^(Duende|Muneco_Nieve)/;
 
-export function esObjetoRegalo(o: THREE.Object3D | null): boolean {
-  for (let x = o; x; x = x.parent) if (ES_OBJETO_REGALO.test(x.name)) return true;
+function esObstaculo(o: THREE.Object3D | null): boolean {
+  for (let x = o; x; x = x.parent) if (ES_OBSTACULO.test(x.name)) return true;
   return false;
 }
+
+/** Los regalos fijos del modelo se ocultan: los reemplazan las figuras de regalo (segun el paquete). */
+export function ocultarRegalosDelModelo(escena: THREE.Object3D) {
+  const r = escena.getObjectByName("Regalos");
+  if (r) r.visible = false;
+}
+
+/** Orden de figuras para los regalos aun libres (se repiten). */
+const LIBRES = [
+  "caja_roja", "caja_azul", "osito", "caja_verde", "caja_dorada", "duende", "caja_morada", "llama",
+  "caja_rosa", "muneco", "caja_alta", "pinguino",
+];
 
 // ---------------------------------------------------------------- lugares bajo el arbol
 
@@ -22,8 +34,8 @@ interface Lugar {
 }
 
 /**
- * Lugares para las figuras: dos anillos por fuera de la via del tren, sobre la isla,
- * lejos de los regalos/duende/muneco del modelo. Los primeros quedan frente a la camara.
+ * Lugares para las figuras: dos anillos bajo el arbol (dentro de la via) y dos por fuera,
+ * lejos del duende y el muneco del modelo. Primero los de bajo el arbol, a los costados de la pantalla.
  */
 export function calcularLugares(escena: THREE.Object3D): Lugar[] {
   escena.updateMatrixWorld(true);
@@ -32,7 +44,7 @@ export function calcularLugares(escena: THREE.Object3D): Lugar[] {
   const v = new THREE.Vector3();
   escena.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || !esObjetoRegalo(m)) return;
+    if (!m.isMesh || !esObstaculo(m)) return;
     const pos = m.geometry.getAttribute("position");
     const paso = Math.max(1, Math.floor(pos.count / 400));
     for (let i = 0; i < pos.count; i += paso) {
@@ -45,9 +57,11 @@ export function calcularLugares(escena: THREE.Object3D): Lugar[] {
   const abajo = new THREE.Vector3(0, -1, 0);
   const frente = Math.atan2(0.69, 0.65); // azimut de la camara inicial
   const lugares: (Lugar & { d: number })[] = [];
-  for (const [radio, n, desfase] of [
-    [3.2, 30, 0],
-    [3.68, 34, 0.5],
+  for (const [radio, n, desfase, extra] of [
+    [1.78, 14, 0, 0],
+    [2.14, 18, 0.5, 0.05],
+    [3.2, 30, 0, 0.6],
+    [3.68, 34, 0.5, 0.7],
   ] as const) {
     for (let i = 0; i < n; i++) {
       const ang = ((i + desfase) / n) * Math.PI * 2;
@@ -68,10 +82,22 @@ export function calcularLugares(escena: THREE.Object3D): Lugar[] {
       d = Math.abs(d - Math.PI * 0.45);
       // mirando hacia afuera (hacia quien mira el arbol), con un poco de variacion
       const giro = -ang + Math.PI / 2 + Math.sin(i * 12.9898) * 0.35;
-      lugares.push({ pos: new THREE.Vector3(x, y, z), giro, d: d + (radio > 3.4 ? 0.12 : 0) });
+      lugares.push({ pos: new THREE.Vector3(x, y, z), giro, d: d + extra });
     }
   }
-  return lugares.sort((a, b) => a.d - b.d).map(({ pos, giro }) => ({ pos, giro }));
+  lugares.sort((a, b) => a.d - b.d);
+  // reparte: primero lugares muy separados entre si, luego se va llenando sin encimar
+  const elegidos: Lugar[] = [];
+  const usados = new Set<number>();
+  for (const minimo of [2.2, 1.2, 0.62, 0.42]) {
+    lugares.forEach((l, i) => {
+      if (usados.has(i)) return;
+      if (elegidos.some((e) => e.pos.distanceTo(l.pos) < minimo)) return;
+      usados.add(i);
+      elegidos.push({ pos: l.pos, giro: l.giro });
+    });
+  }
+  return elegidos;
 }
 
 // ---------------------------------------------------------------- figuras
@@ -367,19 +393,23 @@ function Figura({ id }: { id: string }) {
 // ---------------------------------------------------------------- regalo en escena
 
 const UnRegalo = memo(function UnRegalo({
-  regalo,
+  semilla,
+  figura,
+  etiqueta,
   lugar,
   activo,
   onTocar,
 }: {
-  regalo: Regalo;
+  semilla: string;
+  figura: string;
+  etiqueta: string;
   lugar: Lugar;
   activo: boolean;
-  onTocar: (id: string) => void;
+  onTocar: () => void;
 }) {
   const ref = useRef<THREE.Group>(null);
   const [encima, setEncima] = useState(false);
-  const fase = useMemo(() => [...regalo.id].reduce((h, c) => h + c.charCodeAt(0), 0) % 7, [regalo.id]);
+  const fase = useMemo(() => [...semilla].reduce((h, c) => h + c.charCodeAt(0), 0) % 7, [semilla]);
 
   useFrame(({ clock }, dt) => {
     const g = ref.current;
@@ -391,18 +421,16 @@ const UnRegalo = memo(function UnRegalo({
     g.position.y = lugar.pos.y + (activo ? 0.04 + Math.sin(clock.elapsedTime * 3 + fase) * 0.03 : 0);
   });
 
-  const tocar = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    onTocar(regalo.id);
-  };
-
   return (
     <group
       ref={ref}
       position={lugar.pos}
       rotation={[0, lugar.giro, 0]}
       scale={0.001}
-      onClick={tocar}
+      onClick={(e: ThreeEvent<MouseEvent>) => {
+        e.stopPropagation();
+        onTocar();
+      }}
       onPointerOver={(e) => {
         e.stopPropagation();
         setEncima(true);
@@ -413,11 +441,11 @@ const UnRegalo = memo(function UnRegalo({
         document.body.style.cursor = "";
       }}
     >
-      <Figura id={regalo.figura} />
+      <Figura id={figura} />
       {encima && !activo && (
         <Html position={[0, 0.62, 0]} center distanceFactor={9} zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
           <div className="whitespace-nowrap rounded-full bg-slate-950/85 px-3 py-1 text-xs font-semibold text-amber-100 shadow-lg">
-            🎁 De: {regalo.de}
+            {etiqueta}
           </div>
         </Html>
       )}
@@ -425,23 +453,53 @@ const UnRegalo = memo(function UnRegalo({
   );
 });
 
+/**
+ * Regalos bajo el arbol: tantos como permite el paquete (`cupos`).
+ * Los ya registrados muestran "De: ..."; los libres invitan a hacer un regalo.
+ */
 export function Regalos({
   escena,
   regalos,
+  cupos,
   activoId,
   onTocar,
+  onRegalar,
 }: {
   escena: THREE.Object3D;
   regalos: Regalo[];
+  cupos: number;
   activoId: string | null;
   onTocar: (id: string) => void;
+  onRegalar: () => void;
 }) {
   const lugares = useMemo(() => calcularLugares(escena), [escena]);
+  const total = Math.min(lugares.length, Math.max(cupos, 0));
   return (
     <>
-      {regalos.slice(0, lugares.length).map((r, i) => (
-        <UnRegalo key={r.id} regalo={r} lugar={lugares[i]} activo={activoId === r.id} onTocar={onTocar} />
-      ))}
+      {Array.from({ length: total }, (_, i) => {
+        const r = regalos[i];
+        return r ? (
+          <UnRegalo
+            key={r.id}
+            semilla={r.id}
+            figura={r.figura}
+            etiqueta={`🎁 De: ${r.de}`}
+            lugar={lugares[i]}
+            activo={activoId === r.id}
+            onTocar={() => onTocar(r.id)}
+          />
+        ) : (
+          <UnRegalo
+            key={`libre-${i}`}
+            semilla={`libre-${i}`}
+            figura={LIBRES[i % LIBRES.length]}
+            etiqueta="🎁 Hacer un regalo"
+            lugar={lugares[i]}
+            activo={false}
+            onTocar={onRegalar}
+          />
+        );
+      })}
     </>
   );
 }

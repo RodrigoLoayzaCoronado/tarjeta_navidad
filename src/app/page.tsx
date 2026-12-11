@@ -52,7 +52,7 @@ const PREGUNTAS = [
   },
   {
     p: "¿Cómo funcionan los regalos bajo el árbol?",
-    r: "Si lo activas en tu panel, los regalos y muñecos de tu árbol se vuelven botones: quien quiera hacerte un regalo te escribe por WhatsApp y tú le pasas tu QR. Cuando confirmas el pago en tu banco, lo registras y aparece una figura bajo tu árbol con su nombre y tu agradecimiento. NOVAMARK no recibe ni gestiona ese dinero.",
+    r: "Bajo tu árbol hay regalos que tus visitantes pueden tocar (2, 12 o 25 según tu paquete). Si activas tu WhatsApp en el panel, quien quiera hacerte un regalo te escribe y tú le pasas tu QR. Cuando confirmas el pago en tu banco, lo registras y aparece una figura bajo tu árbol con su nombre y tu agradecimiento. NOVAMARK no recibe ni gestiona ese dinero.",
   },
   {
     p: "¿Qué pasa si quiero más decorados o más mensajes?",
