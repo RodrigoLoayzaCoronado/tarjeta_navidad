@@ -32,6 +32,7 @@ const FILTROS: { id: EstadoMensaje; etiqueta: string }[] = [
 
 export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCambiado, onVerEnArbol, onSalir }: Props) {
   const [pestana, setPestana] = useState<Pestana>("mensajes");
+  const [confirmarSalir, setConfirmarSalir] = useState(false);
   const [filtro, setFiltro] = useState<EstadoMensaje>("pendiente");
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -256,9 +257,28 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
         <a href="/crear" className="text-slate-300 underline hover:text-white">
           Mis árboles
         </a>
-        <button type="button" onClick={onSalir} className="text-slate-400 hover:text-red-300">
-          Cerrar sesión
-        </button>
+        {confirmarSalir ? (
+          <span className="flex items-center gap-2">
+            <span className="text-slate-300">¿Cerrar sesión?</span>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmarSalir(false);
+                onSalir();
+              }}
+              className="rounded-full bg-red-500/80 px-3 py-1 font-semibold text-white hover:bg-red-500"
+            >
+              Sí, salir
+            </button>
+            <button type="button" onClick={() => setConfirmarSalir(false)} className="text-slate-400 hover:text-white">
+              Cancelar
+            </button>
+          </span>
+        ) : (
+          <button type="button" onClick={() => setConfirmarSalir(true)} className="text-slate-400 hover:text-red-300">
+            Cerrar sesión
+          </button>
+        )}
       </div>
     </Hoja>
   );

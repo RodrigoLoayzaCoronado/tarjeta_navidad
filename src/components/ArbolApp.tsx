@@ -38,6 +38,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
   const [noExiste, setNoExiste] = useState(false);
   const [bienvenida, setBienvenida] = useState(false);
   const [subida, setSubida] = useState(false);
+  const [menuCuenta, setMenuCuenta] = useState(false);
 
   // celebracion de subida de nivel (3 s)
   const temporizadorSubida = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -210,18 +211,55 @@ export default function ArbolApp({ slug }: { slug: string }) {
               )}
             </button>
           ) : sesion ? (
-            <button
-              type="button"
-              onClick={() => {
-                repo?.salir();
-                mostrarAviso("Sesión cerrada");
-              }}
-              className="boton-cristal"
-              title="Esta cuenta no administra este árbol · Cerrar sesión"
-            >
-              <Avatar nombre={sesion.nombre} url={sesion.avatarUrl} tam={26} />
-              <span className="hidden sm:inline">Salir</span>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuCuenta((v) => !v)}
+                className="boton-cristal"
+                aria-expanded={menuCuenta}
+                aria-haspopup="dialog"
+                title="Tu cuenta"
+              >
+                <Avatar nombre={sesion.nombre} url={sesion.avatarUrl} tam={26} />
+                <span className="hidden max-w-[8rem] truncate sm:inline">{sesion.nombre}</span>
+              </button>
+              {menuCuenta && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Cerrar menú"
+                    className="fixed inset-0 z-40 cursor-default"
+                    onClick={() => setMenuCuenta(false)}
+                  />
+                  <div
+                    role="dialog"
+                    aria-label="Tu cuenta"
+                    className="tarjeta-entrada absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-slate-950/95 p-4 text-sm shadow-2xl backdrop-blur-md"
+                  >
+                    <p className="truncate font-semibold text-slate-100">{sesion.nombre}</p>
+                    {sesion.email && <p className="truncate text-xs text-slate-400">{sesion.email}</p>}
+                    <p className="mt-3 text-slate-300">¿Quieres cerrar sesión?</p>
+                    <p className="mt-1 text-xs text-slate-500">Podrás seguir viendo el árbol y dejar mensajes sin cuenta.</p>
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" className="boton-cristal flex-1 justify-center" onClick={() => setMenuCuenta(false)}>
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        className="flex-1 whitespace-nowrap rounded-full bg-red-500/80 px-3 py-2 font-semibold text-white hover:bg-red-500"
+                        onClick={async () => {
+                          setMenuCuenta(false);
+                          await repo?.salir();
+                          mostrarAviso("Sesión cerrada");
+                        }}
+                      >
+                        Cerrar sesión
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
           ) : (
             <button type="button" onClick={() => setEntrar(true)} className="boton-cristal">
               {repo?.modo === "demo" ? "Entrar (demo)" : "Entrar"}
