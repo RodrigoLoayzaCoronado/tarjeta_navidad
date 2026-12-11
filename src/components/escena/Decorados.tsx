@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { nodoDecorado } from "@/lib/catalogo";
 import type { Mensaje } from "@/lib/tipos";
 import { TarjetaMensaje } from "../ui/TarjetaMensaje";
-import { DRACO, URL_DECORADOS } from "./modeloArbol";
+import { BASE_Y, DRACO, URL_DECORADOS } from "./modeloArbol";
 
 interface Parte {
   geometry: THREE.BufferGeometry;
@@ -42,15 +42,22 @@ function hash(s: string): number {
   return (h >>> 0) / 4294967295;
 }
 
-/** Posicion de cuelgue de un mensaje. Si hay mas mensajes que anclajes, se reutilizan algo mas abajo. */
+/** Margen entre la parte baja del decorado y la nieve de la isla. */
+const HOLGURA_NIEVE = 0.05;
+
+/**
+ * Posicion de cuelgue de un mensaje. Si hay mas mensajes que anclajes, se reutilizan
+ * girados un poco (alternando lado) y algo hacia dentro, sin bajar: abajo esta la nieve.
+ */
 function posicionDe(slot: number, slots: THREE.Vector3[]): THREE.Vector3 {
   const n = slots.length;
   const p = slots[slot % n].clone();
   const vuelta = Math.floor(slot / n);
   if (vuelta > 0) {
-    const ang = Math.atan2(p.x, p.z) + vuelta * 0.18;
-    const r = Math.hypot(p.x, p.z) * 0.96;
-    p.set(Math.sin(ang) * r, p.y - 0.12 * vuelta, Math.cos(ang) * r);
+    const lado = vuelta % 2 ? 1 : -1;
+    const ang = Math.atan2(p.x, p.z) + lado * Math.ceil(vuelta / 2) * 0.16;
+    const r = Math.hypot(p.x, p.z) * Math.max(0.85, 1 - 0.03 * vuelta);
+    p.set(Math.sin(ang) * r, p.y, Math.cos(ang) * r);
   }
   return p;
 }
@@ -79,6 +86,24 @@ export function Decorados({ slots, mensajes, activoId, fijado, onActivar }: Prop
     return mapa;
   }, [scene]);
 
+  // Cuanto cuelga el decorado mas largo (desde el gancho hacia abajo), ya a escala web
+  const caida = useMemo(() => {
+    let max = 0;
+    const caja = new THREE.Box3();
+    for (const nodo of scene.children) {
+      caja.setFromObject(nodo);
+      max = Math.max(max, nodo.position.y - caja.min.y);
+    }
+    return max * ESCALA_WEB;
+  }, [scene]);
+
+  // Solo anclajes desde donde el decorado no se entierra en la nieve. El arbol crece
+  // escalando desde la base de la isla, asi que la condicion no depende del tamano.
+  const utiles = useMemo(() => {
+    const lista = slots.filter((p) => p.y - caida >= BASE_Y + HOLGURA_NIEVE);
+    return lista.length ? lista : slots;
+  }, [slots, caida]);
+
   const porTipo = useMemo(() => {
     const g = new Map<string, Mensaje[]>();
     for (const m of mensajes) {
@@ -90,7 +115,7 @@ export function Decorados({ slots, mensajes, activoId, fijado, onActivar }: Prop
   }, [mensajes, partes]);
 
   const activo = mensajes.find((m) => m.id === activoId) ?? null;
-  const posActivo = activo ? posicionDe(activo.slot, slots) : null;
+  const posActivo = activo ? posicionDe(activo.slot, utiles) : null;
 
   return (
     <group>
@@ -99,7 +124,7 @@ export function Decorados({ slots, mensajes, activoId, fijado, onActivar }: Prop
           key={nodo}
           partes={partes.get(nodo)!}
           mensajes={lista}
-          slots={slots}
+          slots={utiles}
           activoId={activoId}
           onActivar={onActivar}
         />
