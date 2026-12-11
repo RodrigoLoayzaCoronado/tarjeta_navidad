@@ -1,0 +1,122 @@
+[
+  {
+    "id": "bola_roja",
+    "nombre": "Bola roja",
+    "nodo": "Deco_BolaRoja",
+    "miniatura": "/decorados/bola_roja.png"
+  },
+  {
+    "id": "bola_azul",
+    "nombre": "Bola azul",
+    "nodo": "Deco_BolaAzul",
+    "miniatura": "/decorados/bola_azul.png"
+  },
+  {
+    "id": "campana",
+    "nombre": "Campana",
+    "nodo": "Deco_Campana",
+    "miniatura": "/decorados/campana.png"
+  },
+  {
+    "id": "baston",
+    "nombre": "Bastón de caramelo",
+    "nodo": "Deco_Baston",
+    "miniatura": "/decorados/baston.png"
+  },
+  {
+    "id": "copo",
+    "nombre": "Copo de nieve",
+    "nodo": "Deco_Copo",
+    "miniatura": "/decorados/copo.png"
+  },
+  {
+    "id": "galleta",
+    "nombre": "Galleta de jengibre",
+    "nodo": "Deco_Galleta",
+    "miniatura": "/decorados/galleta.png"
+  },
+  {
+    "id": "muneco",
+    "nombre": "Muñeco de nieve",
+    "nodo": "Deco_Muneco",
+    "miniatura": "/decorados/muneco.png"
+  },
+  {
+    "id": "papa_noel",
+    "nombre": "Papá Noel",
+    "nodo": "Deco_PapaNoel",
+    "miniatura": "/decorados/papa_noel.png"
+  },
+  {
+    "id": "reno",
+    "nombre": "Reno",
+    "nodo": "Deco_Reno",
+    "miniatura": "/decorados/reno.png"
+  },
+  {
+    "id": "pinguino",
+    "nombre": "Pingüino",
+    "nodo": "Deco_Pinguino",
+    "miniatura": "/decorados/pinguino.png"
+  },
+  {
+    "id": "calcetin",
+    "nombre": "Calcetín",
+    "nodo": "Deco_Calcetin",
+    "miniatura": "/decorados/calcetin.png"
+  },
+  {
+    "id": "regalo",
+    "nombre": "Regalo",
+    "nodo": "Deco_Regalo",
+    "miniatura": "/decorados/regalo.png"
+  },
+  {
+    "id": "sobre",
+    "nombre": "Sobre",
+    "nodo": "Deco_Sobre",
+    "miniatura": "/decorados/sobre.png"
+  },
+  {
+    "id": "guantes",
+    "nombre": "Guantes",
+    "nodo": "Deco_Guantes",
+    "miniatura": "/decorados/guantes.png"
+  },
+  {
+    "id": "lazo",
+    "nombre": "Lazo",
+    "nodo": "Deco_Lazo",
+    "miniatura": "/decorados/lazo.png"
+  },
+  {
+    "id": "acebo",
+    "nombre": "Acebo",
+    "nodo": "Deco_Acebo",
+    "miniatura": "/decorados/acebo.png"
+  },
+  {
+    "id": "pina",
+    "nombre": "Piña",
+    "nodo": "Deco_Pina",
+    "miniatura": "/decorados/pina.png"
+  },
+  {
+    "id": "casita",
+    "nombre": "Casita de jengibre",
+    "nodo": "Deco_Casita",
+    "miniatura": "/decorados/casita.png"
+  },
+  {
+    "id": "chocolate",
+    "nombre": "Chocolate caliente",
+    "nodo": "Deco_Chocolate",
+    "miniatura": "/decorados/chocolate.png"
+  },
+  {
+    "id": "caballito",
+    "nombre": "Caballito de madera",
+    "nodo": "Deco_Caballito",
+    "miniatura": "/decorados/caballito.png"
+  }
+]
