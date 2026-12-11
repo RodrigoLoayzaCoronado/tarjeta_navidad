@@ -39,8 +39,11 @@ const PREGUNTAS = [
 
 export default async function Inicio() {
   const planes = (await planesPublicos()).filter((p) => p.visible);
-  const basicos = DECORADOS.filter((d) => d.nivel === "basico").length;
-  const especiales = DECORADOS.length - basicos;
+  const todos = await planesPublicos();
+  const gratis = todos.find((p) => p.id === "gratis");
+  const incluidosGratis = gratis?.decorados?.length ?? DECORADOS.length;
+  const deGratis = new Set(gratis?.decorados ?? DECORADOS.map((d) => d.id));
+  const pagos = planes.filter((p) => p.id !== "gratis").map((p) => p.nombre);
 
   return (
     <main className="fondo-noche min-h-dvh overflow-x-hidden text-slate-100">
@@ -117,8 +120,8 @@ export default async function Inicio() {
         <div className="text-center">
           <h2 className="font-display text-3xl text-amber-50 md:text-4xl">{DECORADOS.length} decorados para elegir</h2>
           <p className="mx-auto mt-3 max-w-xl text-slate-300">
-            Cada mensaje se cuelga como un decorado. {basicos} vienen gratis y {especiales} especiales se activan con los
-            planes Plus y Empresa.
+            Cada mensaje se cuelga como un decorado. {incluidosGratis} vienen en el plan gratis
+            {pagos.length ? ` y el resto se activan con ${pagos.join(" y ")}` : ""}. Los marcados con ★ son especiales.
           </p>
         </div>
         <ul className="mt-10 grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-10">
@@ -126,6 +129,11 @@ export default async function Inicio() {
             <li key={d.id} className="relative flex flex-col items-center rounded-2xl bg-white/[0.03] p-2">
               <Image src={d.miniatura} alt={d.nombre} width={96} height={96} className="h-14 w-14 object-contain md:h-16 md:w-16" />
               <span className="mt-1 line-clamp-1 text-center text-[11px] text-slate-400">{d.nombre}</span>
+              {deGratis.has(d.id) && (
+                <span className="absolute left-1 top-1 rounded-full bg-emerald-400/90 px-1.5 text-[9px] font-bold text-slate-950">
+                  Gratis
+                </span>
+              )}
               {d.nivel === "premium" && (
                 <span className="absolute right-1 top-1 rounded-full bg-amber-300 px-1.5 text-[9px] font-bold text-slate-950">
                   ★

@@ -126,6 +126,9 @@ function Gestion({ arbol, planes, onCambio }: { arbol: ArbolAdmin; planes: InfoP
     }
   };
 
+  const incluidos = planes.find((p) => p.id === arbol.planVigente)?.decorados ?? null;
+  const fueraDelPlan = DECORADOS.filter((d) => incluidos !== null && !incluidos.includes(d.id));
+
   const cambiarPlan = (id: Plan) => {
     setPlan(id);
     if (id === "gratis") setHasta("");
@@ -165,10 +168,11 @@ function Gestion({ arbol, planes, onCambio }: { arbol: ArbolAdmin; planes: InfoP
       </div>
 
       <div>
-        <p className="text-sm font-semibold text-slate-200">Decorados especiales de regalo</p>
-        <p className="mb-2 text-xs text-slate-500">Se activan aunque el árbol esté en plan Gratis.</p>
+        <p className="text-sm font-semibold text-slate-200">Decorados de regalo</p>
+        <p className="mb-2 text-xs text-slate-500">Se suman a los de su paquete aunque no lo cambie.</p>
+        {fueraDelPlan.length === 0 && <p className="text-xs text-slate-400">Su paquete ya incluye todos los decorados.</p>}
         <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-4 xl:grid-cols-8">
-          {DECORADOS.filter((d) => d.nivel === "premium").map((d) => {
+          {fueraDelPlan.map((d) => {
             const activo = regalos.includes(d.id);
             return (
               <li key={d.id}>

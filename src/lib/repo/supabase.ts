@@ -257,7 +257,7 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
         p_resumen: p.resumen,
         p_ventajas: p.ventajas,
         p_max_mensajes: p.maxMensajes,
-        p_especiales: p.especiales,
+        p_decorados: p.decorados,
         p_marca: p.marca,
         p_dias_vigencia: p.diasVigencia,
         p_visible: p.visible,

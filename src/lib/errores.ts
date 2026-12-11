@@ -27,6 +27,7 @@ export function textoDeError(e: unknown): string {
     [/inicia sesion/i, "Tu sesión expiró. Vuelve a entrar."],
     [/solo superadmin/i, "No tienes permiso de superadmin."],
     [/plan no disponible/i, "Ese plan no está disponible todavía."],
+    [/al menos un decorado/i, "Elige al menos un decorado para el paquete."],
     [/no eres el dueno/i, "Solo el dueño del árbol puede hacer esto."],
     [/pedido no encontrado/i, "No encontramos ese pedido."],
     [/el pedido ya esta (\w+)/i, "Ese pedido ya fue procesado."],

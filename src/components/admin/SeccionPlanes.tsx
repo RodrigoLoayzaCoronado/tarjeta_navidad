@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
+import { DECORADOS } from "@/lib/catalogo";
 import { textoDeError } from "@/lib/errores";
 import { type InfoPlan, precioTexto } from "@/lib/planes";
 import { Campo, campoChico, ErrorTexto, EtiquetaPlan, Tarjeta, Titulo, useAdmin } from "./comun";
@@ -52,7 +54,7 @@ function EditorPlan({ plan }: { plan: InfoPlan }) {
   const [ventajas, setVentajas] = useState(plan.ventajas.join("\n"));
   const [maxMensajes, setMaxMensajes] = useState(plan.maxMensajes === null ? "" : String(plan.maxMensajes));
   const [dias, setDias] = useState(plan.diasVigencia === null ? "" : String(plan.diasVigencia));
-  const [especiales, setEspeciales] = useState(plan.especiales);
+  const [decorados, setDecorados] = useState<string[]>(plan.decorados ?? DECORADOS.map((d) => d.id));
   const [marca, setMarca] = useState(plan.marca);
   const [visible, setVisible] = useState(plan.visible);
   const [guardando, setGuardando] = useState(false);
@@ -71,7 +73,8 @@ function EditorPlan({ plan }: { plan: InfoPlan }) {
       .slice(0, 12),
     maxMensajes: maxMensajes === "" ? null : Math.max(1, Math.floor(Number(maxMensajes))),
     diasVigencia: gratis || dias === "" ? null : Math.max(1, Math.floor(Number(dias))),
-    especiales,
+    decorados: decorados.length >= DECORADOS.length ? null : DECORADOS.filter((d) => decorados.includes(d.id)).map((d) => d.id),
+    especiales: DECORADOS.some((d) => d.nivel === "premium" && decorados.includes(d.id)),
     marca,
     visible: gratis ? true : visible,
   };
@@ -111,11 +114,48 @@ function EditorPlan({ plan }: { plan: InfoPlan }) {
           </Campo>
         )}
       </div>
+      <div>
+        <div className="mb-1 flex items-center justify-between text-sm">
+          <span className="text-slate-300">
+            Decorados incluidos · <strong className="text-amber-100">{decorados.length}</strong> de {DECORADOS.length}
+          </span>
+          <span className="flex gap-2 text-xs">
+            <button type="button" className="text-amber-200 underline" onClick={() => setDecorados(DECORADOS.map((d) => d.id))}>
+              Todos
+            </button>
+            <button
+              type="button"
+              className="text-amber-200 underline"
+              onClick={() => setDecorados(DECORADOS.filter((d) => d.nivel === "basico").map((d) => d.id))}
+            >
+              Clásicos
+            </button>
+          </span>
+        </div>
+        <ul className="grid grid-cols-5 gap-1">
+          {DECORADOS.map((d) => {
+            const dentro = decorados.includes(d.id);
+            return (
+              <li key={d.id}>
+                <button
+                  type="button"
+                  title={d.nombre}
+                  aria-pressed={dentro}
+                  onClick={() => setDecorados((l) => (dentro ? l.filter((x) => x !== d.id) : [...l, d.id]))}
+                  className={`relative flex w-full items-center justify-center rounded-lg border p-0.5 transition ${
+                    dentro ? "border-amber-300/70 bg-amber-300/10" : "border-white/10 opacity-35 grayscale hover:opacity-70"
+                  }`}
+                >
+                  <Image src={d.miniatura} alt={d.nombre} width={40} height={40} />
+                  {d.nivel === "premium" && <span className="absolute right-0.5 top-0 text-[9px] text-amber-300">★</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-1 text-xs text-slate-500">Toca para incluir o quitar. ★ = especial.</p>
+      </div>
       <div className="flex flex-col gap-2 text-sm">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={especiales} onChange={(e) => setEspeciales(e.target.checked)} className="accent-amber-300" />
-          Incluye los decorados especiales
-        </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={marca} onChange={(e) => setMarca(e.target.checked)} className="accent-amber-300" />
           Muestra “Hecho con NOVAMARK”

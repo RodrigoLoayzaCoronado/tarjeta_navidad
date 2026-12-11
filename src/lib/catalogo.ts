@@ -42,9 +42,10 @@ export function nodoDecorado(id: string): string {
   return "Deco_" + id.split("_").map((p) => p[0].toUpperCase() + p.slice(1)).join("");
 }
 
-/** Basicos siempre; especiales con plan de pago o desbloqueo puntual. */
+/** Incluido en el paquete del arbol, o regalado a ese arbol desde /admin. */
 export function decoradoDisponible(d: Decorado, arbol: Pick<Arbol, "infoPlan" | "desbloqueados">): boolean {
-  return d.nivel === "basico" || arbol.infoPlan.especiales || arbol.desbloqueados.includes(d.id);
+  const lista = arbol.infoPlan.decorados;
+  return lista === null || lista.includes(d.id) || arbol.desbloqueados.includes(d.id);
 }
 
 /** Mensajes aprobados necesarios para que el arbol llegue a su tamano completo. */

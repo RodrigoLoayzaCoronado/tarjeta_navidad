@@ -17,7 +17,9 @@ export interface InfoPlan {
   ventajas: string[];
   /** null = sin limite */
   maxMensajes: number | null;
-  /** decorados especiales incluidos */
+  /** ids de los decorados incluidos; null = todos */
+  decorados: string[] | null;
+  /** incluye algun decorado especial (informativo; lo calcula la base) */
   especiales: boolean;
   /** muestra "Hecho con NOVAMARK" en el arbol */
   marca: boolean;
@@ -28,15 +30,20 @@ export interface InfoPlan {
   orden: number;
 }
 
+/** Decorados de cada paquete (ids del catalogo, en orden). */
+const DECORADOS_COPO = ["bola_roja", "bola_azul", "campana", "baston", "copo"];
+const DECORADOS_TRINEO = [...DECORADOS_COPO, "calcetin", "regalo", "sobre", "guantes", "lazo", "acebo", "pina"];
+
 export const PLANES: Record<Plan, InfoPlan> = {
   gratis: {
     id: "gratis",
-    nombre: "Gratis",
+    nombre: "Copo de Nieve",
     precio: 0,
     moneda: "USD",
     resumen: "Para probar y compartir con los tuyos.",
-    ventajas: ["Árbol 3D animado", "12 decorados básicos", "Hasta 30 mensajes", "Revisas cada mensaje antes de publicarlo"],
-    maxMensajes: 30,
+    ventajas: ["Árbol 3D animado", "5 decorados clásicos", "Hasta 15 mensajes", "Mensajes cerrados hasta Navidad"],
+    maxMensajes: 15,
+    decorados: DECORADOS_COPO,
     especiales: false,
     marca: true,
     diasVigencia: null,
@@ -45,13 +52,14 @@ export const PLANES: Record<Plan, InfoPlan> = {
   },
   plus: {
     id: "plus",
-    nombre: "Plus",
+    nombre: "Trineo Mágico",
     precio: null,
     moneda: "USD",
-    resumen: "Para familias, grupos de amigos y equipos.",
-    ventajas: ["Todo lo del plan Gratis", "Los 20 decorados, incluidos los especiales", "Mensajes ilimitados", "Sin marca NOVAMARK"],
-    maxMensajes: null,
-    especiales: true,
+    resumen: "Para familias y grupos de amigos.",
+    ventajas: ["Todo lo de Copo de Nieve", "12 decorados clásicos", "Hasta 50 mensajes", "Sin la marca NOVAMARK"],
+    maxMensajes: 50,
+    decorados: DECORADOS_TRINEO,
+    especiales: false,
     marca: false,
     diasVigencia: 365,
     visible: true,
@@ -59,12 +67,13 @@ export const PLANES: Record<Plan, InfoPlan> = {
   },
   empresa: {
     id: "empresa",
-    nombre: "Empresa",
+    nombre: "Estrella Polar",
     precio: null,
     moneda: "USD",
-    resumen: "Para marcas que saludan a clientes y colaboradores.",
-    ventajas: ["Todo lo del plan Plus", "Logo y colores de tu marca", "Decorado con tu logo", "Varios administradores"],
-    maxMensajes: null,
+    resumen: "Para equipos, empresas y grandes celebraciones.",
+    ventajas: ["Todo lo de Trineo Mágico", "Los 20 decorados, incluidos los especiales", "Hasta 110 mensajes", "Sin la marca NOVAMARK"],
+    maxMensajes: 110,
+    decorados: null,
     especiales: true,
     marca: false,
     diasVigencia: 365,
@@ -83,6 +92,7 @@ export function aInfoPlan(f: {
   ventajas: string[] | null;
   max_mensajes: number | null;
   especiales: boolean;
+  decorados?: string[] | null;
   marca: boolean;
   dias_vigencia: number | null;
   visible: boolean;
@@ -97,6 +107,8 @@ export function aInfoPlan(f: {
     ventajas: f.ventajas ?? [],
     maxMensajes: f.max_mensajes,
     especiales: f.especiales,
+    // sin la migracion 005 no hay lista: los planes con especiales tenian todo, el resto los 12 clasicos
+    decorados: f.decorados !== undefined ? f.decorados : f.especiales ? null : DECORADOS_TRINEO,
     marca: f.marca,
     diasVigencia: f.dias_vigencia,
     visible: f.visible,

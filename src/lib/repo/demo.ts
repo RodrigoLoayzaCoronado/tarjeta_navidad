@@ -10,7 +10,7 @@ import { proximaNavidad, sigueCerrado } from "../navidad";
 
 const CLAVE = "arbol-demo-v3";
 const CLAVE_SESION = "arbol-demo-sesion";
-const CLAVE_VENTAS = "arbol-demo-ventas-v1";
+const CLAVE_VENTAS = "arbol-demo-ventas-v2";
 
 /** Planes, pedidos y ajustes de la demo (en la version real viven en Supabase). */
 interface Ventas {
@@ -31,7 +31,7 @@ function leerVentas(): Ventas {
     planes: {
       gratis: { ...PLANES.gratis },
       plus: { ...PLANES.plus, precio: 9.99 },
-      empresa: { ...PLANES.empresa, precio: 49 },
+      empresa: { ...PLANES.empresa, precio: 24.99 },
     },
     ajustes: {
       instrucciones: "Escríbenos por WhatsApp con tu código de pedido y te enviamos los datos para pagar por transferencia o QR.",
@@ -317,8 +317,12 @@ export function crearRepoDemo(): Repo {
     },
     async guardarPlan(plan) {
       const v = leerVentas();
-      v.planes[plan.id] =
-        plan.id === "gratis" ? { ...plan, precio: 0, diasVigencia: null, visible: true } : { ...plan, moneda: plan.moneda.toUpperCase() };
+      if (plan.decorados && plan.decorados.length === 0) throw new Error("elige al menos un decorado");
+      const todos = !plan.decorados || plan.decorados.length >= DECORADOS.length;
+      const decorados = todos ? null : DECORADOS.filter((d) => plan.decorados!.includes(d.id)).map((d) => d.id);
+      const especiales = todos || DECORADOS.some((d) => d.nivel === "premium" && decorados!.includes(d.id));
+      const base = { ...plan, decorados, especiales, moneda: plan.moneda.toUpperCase() };
+      v.planes[plan.id] = plan.id === "gratis" ? { ...base, precio: 0, diasVigencia: null, visible: true } : base;
       anotar(v, "guardar_plan", { plan: plan.id, precio: plan.precio, moneda: plan.moneda });
       guardarVentas(v);
     },

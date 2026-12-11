@@ -74,7 +74,7 @@ export function SeccionAjustes() {
             <p className="font-semibold">
               Pedido AB12CD34 <span className="ml-1 rounded-full bg-amber-300/20 px-2 py-0.5 text-[11px] text-amber-100">Pendiente de pago</span>
             </p>
-            <p className="mt-1 text-sm text-slate-300">Plan Plus</p>
+            <p className="mt-1 text-sm text-slate-300">Plan Trineo Mágico</p>
             <p className="mt-3 whitespace-pre-line text-sm text-slate-200">{instrucciones || "(sin instrucciones)"}</p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               {whatsapp.replace(/\D/g, "") && <span className="boton-dorado flex-1 py-2.5 text-sm">Pagar por WhatsApp</span>}

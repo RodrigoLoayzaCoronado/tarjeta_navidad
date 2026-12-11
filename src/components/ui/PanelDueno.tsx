@@ -166,7 +166,8 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
       {pestana === "decorados" && (
         <section>
           <p className="mb-3 text-sm text-slate-300">
-            Los decorados básicos están siempre disponibles. Los especiales se desbloquean para que tus invitados tengan más opciones.
+            Tus invitados eligen entre los decorados de tu paquete <strong className="text-amber-100">{arbol.infoPlan.nombre}</strong>. Mejora tu
+            paquete para darles más opciones.
           </p>
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {DECORADOS.map((d) => {
@@ -175,8 +176,8 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
                 <li key={d.id} className="relative flex flex-col items-center rounded-2xl border border-white/10 bg-white/[0.03] p-2 text-center">
                   <Image src={d.miniatura} alt="" width={72} height={72} className={libre ? "" : "opacity-40 grayscale"} />
                   <span className="text-xs">{d.nombre}</span>
-                  <span className={`mt-1 rounded-full px-2 py-0.5 text-[10px] ${d.nivel === "premium" ? "bg-amber-300/20 text-amber-100" : "bg-white/10 text-slate-300"}`}>
-                    {d.nivel === "premium" ? (libre ? "Especial · activo" : "Especial · bloqueado") : "Básico"}
+                  <span className={`mt-1 rounded-full px-2 py-0.5 text-[10px] ${libre ? "bg-emerald-400/20 text-emerald-100" : "bg-white/10 text-slate-400"}`}>
+                    {libre ? (d.nivel === "premium" ? "★ Incluido" : "Incluido") : d.nivel === "premium" ? "★ Bloqueado" : "Bloqueado"}
                   </span>
                 </li>
               );
@@ -184,7 +185,7 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
           </ul>
           {DECORADOS.some((d) => !decoradoDisponible(d, arbol)) && (
             <button type="button" onClick={() => setPestana("plan")} className="boton-dorado mt-4 w-full">
-              Desbloquear decorados especiales
+              Desbloquear más decorados
             </button>
           )}
         </section>
