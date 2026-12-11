@@ -296,7 +296,7 @@ function FormularioVenta({ planes, onListo }: { planes: InfoPlan[]; onListo: (p:
         }}
       >
         <p className="text-sm text-slate-300 sm:col-span-2 lg:col-span-3">
-          Para ventas cerradas por fuera del sitio (WhatsApp, empresa, cortesías). Si marcas &quot;ya pagado&quot;, el plan se activa al guardar.
+          Para ventas cerradas por fuera del sitio (WhatsApp, efectivo, cortesías). Si marcas &quot;ya pagado&quot;, el plan se activa al guardar.
         </p>
         <Campo etiqueta="Link del árbol" ayuda="Ej.: familia-perez o el link completo">
           <input required value={slug} onChange={(e) => setSlug(e.target.value.trim())} className={campoChico} placeholder="familia-perez" />

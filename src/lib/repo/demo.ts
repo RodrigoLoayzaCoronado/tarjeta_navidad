@@ -81,7 +81,7 @@ const EJEMPLOS: [string, string][] = [
   ["Jorge", "Un abrazo enorme y feliz año nuevo."],
   ["Lucía", "Gracias NOVAMARK por acompañarnos este año."],
   ["Andrés", "¡Que Papá Noel les traiga muchos likes!"],
-  ["Camila", "Salud, amor y buenos clientes 😄"],
+  ["Camila", "Salud, amor y muchas risas 😄"],
   ["Pablo", "Feliz Navidad, equipo. ¡Nos vemos en enero!"],
   ["Renata", "Lo mejor está por venir."],
   ["Tomás", "Gracias por cada detalle. Felices fiestas."],

@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   applicationName: "Árbol de Mensajes",
   title: "Árbol de Mensajes · Tu árbol de Navidad 3D que crece con cada mensaje",
   description:
-    "Crea gratis tu árbol de Navidad en 3D, compártelo y recibe mensajes de tu familia, tu equipo o tus clientes.",
+    "Crea gratis tu árbol de Navidad en 3D, compártelo y recibe mensajes de tu familia, tus amigos y tus compañeros.",
   openGraph: {
     title: "Crea tu árbol de Navidad 🎄",
     description: "Un árbol 3D que crece con cada mensaje. Créalo gratis y compártelo.",

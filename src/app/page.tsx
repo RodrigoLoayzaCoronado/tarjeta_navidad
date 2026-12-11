@@ -14,10 +14,28 @@ const PASOS = [
 ];
 
 const PARA_QUIEN = [
-  { emoji: "👨‍👩‍👧", titulo: "Familias", texto: "Juntos aunque estén lejos: abuelos, primos y tíos en un mismo árbol." },
-  { emoji: "🧑‍💻", titulo: "Equipos", texto: "El cierre de año de tu equipo, con un mensaje de cada persona." },
-  { emoji: "🏢", titulo: "Marcas", texto: "Saluda a tus clientes y deja que ellos te saluden. Ideal para redes." },
-];
+  {
+    emoji: "💛",
+    titulo: "Los tuyos",
+    texto: "Para probar y compartir con los tuyos.",
+    detalle: "Tu pareja, tu mejor amiga o tu grupo más cercano: arma tu árbol en un minuto y mándales el link.",
+    plan: "gratis",
+  },
+  {
+    emoji: "🤝",
+    titulo: "Compañeros y amigos",
+    texto: "Para compañeros y amigos.",
+    detalle: "El curso, la oficina o el grupo de siempre: un mensaje de cada uno para cerrar el año juntos.",
+    plan: "plus",
+  },
+  {
+    emoji: "👨‍👩‍👧",
+    titulo: "Familias",
+    texto: "Para familias y grupos de amigos.",
+    detalle: "Juntos aunque estén lejos: abuelos, primos y tíos en un mismo árbol, con todos los decorados.",
+    plan: "empresa",
+  },
+] as const;
 
 const PREGUNTAS = [
   {
@@ -76,7 +94,7 @@ export default async function Inicio() {
             Un árbol de Navidad que crece con cada mensaje
           </h1>
           <p className="mx-auto mt-5 max-w-lg text-lg text-slate-300 md:mx-0">
-            Crea tu árbol, compártelo y deja que tu familia, tu equipo o tus clientes lo llenen de decorados con sus
+            Crea tu árbol, compártelo y deja que tu familia, tus amigos y tus compañeros lo llenen de decorados con sus
             mejores deseos.
           </p>
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center md:justify-start">
@@ -151,15 +169,27 @@ export default async function Inicio() {
       <section className="mx-auto max-w-6xl px-4 py-14 md:px-6">
         <h2 className="text-center font-display text-3xl text-amber-50 md:text-4xl">Para todos los que quieres saludar</h2>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
-          {PARA_QUIEN.map((c) => (
-            <div key={c.titulo} className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-              <span className="text-3xl" aria-hidden>
-                {c.emoji}
-              </span>
-              <h3 className="mt-3 text-xl font-semibold">{c.titulo}</h3>
-              <p className="mt-2 text-slate-300">{c.texto}</p>
-            </div>
-          ))}
+          {PARA_QUIEN.map((c) => {
+            const paquete = todos.find((p) => p.id === c.plan);
+            return (
+              <div key={c.titulo} className="flex flex-col rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+                <span className="text-3xl" aria-hidden>
+                  {c.emoji}
+                </span>
+                <h3 className="mt-3 text-xl font-semibold">{c.titulo}</h3>
+                <p className="mt-2 font-medium text-amber-100">{c.texto}</p>
+                <p className="mt-1 flex-1 text-sm text-slate-400">{c.detalle}</p>
+                {paquete && (
+                  <a
+                    href="#planes"
+                    className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200/30 px-3 py-1 text-xs font-semibold text-amber-200 transition hover:border-amber-200/70 hover:bg-amber-200/10"
+                  >
+                    {paquete.nombre} · {precioTexto(paquete)} →
+                  </a>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
 

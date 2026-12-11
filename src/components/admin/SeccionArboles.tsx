@@ -154,7 +154,7 @@ function Gestion({ arbol, planes, onCambio }: { arbol: ArbolAdmin; planes: InfoP
           </Campo>
         </div>
         <Campo etiqueta="Motivo (queda en la actividad)">
-          <input value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} placeholder="Cortesía, cliente corporativo, corrección…" className={campoChico} />
+          <input value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} placeholder="Cortesía, regalo, corrección…" className={campoChico} />
         </Campo>
         <p className="text-xs text-slate-500">Para ventas usa “Registrar venta” en Pedidos: así queda el ingreso registrado.</p>
         <button

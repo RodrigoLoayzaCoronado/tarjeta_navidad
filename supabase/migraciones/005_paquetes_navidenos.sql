@@ -26,7 +26,7 @@ where id = 'gratis';
 
 update public.planes set
   nombre = 'Trineo Mágico',
-  resumen = 'Para familias y grupos de amigos.',
+  resumen = 'Para compañeros y amigos.',
   ventajas = array['Todo lo de Copo de Nieve', '12 decorados clásicos', 'Hasta 50 mensajes', 'Sin la marca NOVAMARK'],
   max_mensajes = 50,
   decorados = array['bola_roja', 'bola_azul', 'campana', 'baston', 'copo', 'calcetin',
@@ -38,7 +38,7 @@ where id = 'plus';
 
 update public.planes set
   nombre = 'Estrella Polar',
-  resumen = 'Para equipos, empresas y grandes celebraciones.',
+  resumen = 'Para familias y grupos de amigos.',
   ventajas = array['Todo lo de Trineo Mágico', 'Los 20 decorados, incluidos los especiales', 'Hasta 110 mensajes', 'Sin la marca NOVAMARK'],
   max_mensajes = 110,
   decorados = null,
