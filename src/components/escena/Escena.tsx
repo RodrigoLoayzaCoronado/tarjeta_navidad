@@ -5,7 +5,6 @@ import {
   Lightformer,
   OrbitControls,
   PerformanceMonitor,
-  useAnimations,
   useGLTF,
 } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -31,17 +30,27 @@ export interface PropsEscena {
 
 const OBJETIVO = new THREE.Vector3(0, 1.9, 0);
 
+/** Segundos por vuelta del tren (velocidad constante). */
+const SEGUNDOS_POR_VUELTA = 14;
+
+function girarTren(tren: THREE.Object3D, dt: number) {
+  tren.rotation.y += ((Math.PI * 2) / SEGUNDOS_POR_VUELTA) * Math.min(dt, 0.1);
+}
+
 function Mundo({ mensajes, escala, activoId, fijado, onActivar, onListo }: PropsEscena) {
   const gltf = useGLTF(URL_ARBOL, DRACO);
   const datos = useMemo(() => prepararArbol(gltf.scene), [gltf.scene]);
-  const { actions } = useAnimations(gltf.animations, gltf.scene);
   const crecerRef = useRef<THREE.Group>(null);
+  // El tren gira por codigo: la animacion exportada de Blender acelera y frena en cada vuelta
+  const tren = useMemo(() => gltf.scene.getObjectByName("Tren_Pivote") ?? null, [gltf.scene]);
 
   useEffect(() => {
-    const giro = Object.values(actions)[0];
-    giro?.reset().play();
     onListo?.();
-  }, [actions, onListo]);
+  }, [onListo]);
+
+  useFrame((_, dt) => {
+    if (tren) girarTren(tren, dt);
+  });
 
   // crecimiento suave hacia la escala objetivo, desde la base de la isla
   useFrame((_, dt) => {

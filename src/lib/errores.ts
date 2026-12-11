@@ -1,12 +1,20 @@
 /** Convierte errores de Supabase/Auth y de la base en mensajes claros en espanol. */
 export function textoDeError(e: unknown): string {
-  const m =
+  const msj =
     e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String(e.message) : String(e);
+  const codigo = typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "";
+  const m = `${codigo} ${msj}`;
   const reglas: [RegExp, string][] = [
-    [/invalid login credentials/i, "Correo o contraseña incorrectos."],
-    [/email not confirmed/i, "Confirma tu correo: te enviamos un enlace al registrarte."],
-    [/already registered|already been registered/i, "Ya existe una cuenta con ese correo. Entra con tu contraseña."],
-    [/password should be at least|weak password/i, "La contraseña debe tener al menos 8 caracteres."],
+    [/invalid_credentials|invalid login credentials/i, "Correo o contraseña incorrectos."],
+    [/email_address_not_authorized|not authorized/i, "Por ahora no podemos enviar correos a esa dirección. Escríbenos para activarla."],
+    [/over_email_send_rate_limit|email rate limit/i, "Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo."],
+    [/same_password|different from the old/i, "La contraseña nueva debe ser distinta de la anterior."],
+    [/otp_expired|flow_state_expired|expired|invalid or has expired/i, "El enlace venció o ya se usó. Pide uno nuevo."],
+    [/bad_code_verifier|code verifier|flow_state_not_found/i, "Abre el enlace en el mismo navegador donde lo pediste, o entra con tu contraseña."],
+    [/session_not_found|auth session missing/i, "Tu sesión expiró. Vuelve a entrar."],
+    [/email_not_confirmed|email not confirmed/i, "Confirma tu correo: te enviamos un enlace al registrarte."],
+    [/user_already_exists|email_exists|already registered|already been registered/i, "Ya existe una cuenta con ese correo. Entra con tu contraseña."],
+    [/weak_password|password should be at least|weak password/i, "La contraseña debe tener al menos 8 caracteres."],
     [/rate limit|too many/i, "Demasiados intentos seguidos. Espera unos minutos e inténtalo de nuevo."],
     [/unable to validate email|invalid email|email address .* is invalid/i, "Ese correo no parece válido."],
     [/signups not allowed|signup is disabled/i, "El registro está cerrado por ahora."],

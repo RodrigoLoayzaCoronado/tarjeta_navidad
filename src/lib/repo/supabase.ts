@@ -212,6 +212,21 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
       return { confirmar: !data.session };
     },
 
+    async recuperarClave(correo, volverA) {
+      const { error } = await sb.auth.resetPasswordForEmail(correo, { redirectTo: volverA });
+      if (error) throw error;
+    },
+
+    async cambiarClave(nueva) {
+      const { error } = await sb.auth.updateUser({ password: nueva });
+      if (error) throw error;
+    },
+
+    async reenviarConfirmacion(correo, volverA) {
+      const { error } = await sb.auth.resend({ type: "signup", email: correo, options: { emailRedirectTo: volverA } });
+      if (error) throw error;
+    },
+
     async slugDisponible(slug) {
       const { count, error } = await sb.from("arboles").select("id", { count: "exact", head: true }).eq("slug", slug);
       if (error) throw error;

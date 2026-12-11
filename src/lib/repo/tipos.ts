@@ -23,6 +23,11 @@ export interface Repo {
   entrarConGoogle(volverA?: string): Promise<void>;
   /** Crea la cuenta. Si el proyecto exige confirmar el correo, `confirmar` es true y no hay sesion aun. */
   registrar(correo: string, clave: string, volverA: string): Promise<{ confirmar: boolean }>;
+  /** Envia el enlace para crear una contrasena nueva; el enlace vuelve a `volverA`. */
+  recuperarClave(correo: string, volverA: string): Promise<void>;
+  /** Cambia la contrasena del usuario con sesion (tras abrir el enlace de recuperacion). */
+  cambiarClave(nueva: string): Promise<void>;
+  reenviarConfirmacion(correo: string, volverA: string): Promise<void>;
   slugDisponible(slug: string): Promise<boolean>;
   /** Crea un arbol del usuario con sesion. Devuelve el slug final. */
   crearArbol(slug: string, titulo: string): Promise<string>;

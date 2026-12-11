@@ -177,6 +177,9 @@ export function crearRepoDemo(): Repo {
       entrar();
       return { confirmar: false };
     },
+    async recuperarClave() {},
+    async cambiarClave() {},
+    async reenviarConfirmacion() {},
     async slugDisponible(slug) {
       return !SLUGS_RESERVADOS.has(slug) && !leer()[slug];
     },

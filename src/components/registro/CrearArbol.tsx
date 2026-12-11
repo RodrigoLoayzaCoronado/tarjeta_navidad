@@ -50,6 +50,8 @@ export default function CrearArbol() {
   const [clave, setClave] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [errorCrudo, setErrorCrudo] = useState<unknown>(null);
   const creandoRef = useRef(false);
 
   const errorSlug = slug ? validarSlug(slug) : null;
@@ -78,16 +80,35 @@ export default function CrearArbol() {
       const s = await repo.sesion();
       if (!vivo) return;
       setSesion(s);
+      // Lo que dejo Supabase en la URL: ?code=, ?modo=entrar o un error (?error= o #error=)
+      const url = new URL(window.location.href);
+      const hash = new URLSearchParams(url.hash.slice(1));
+      const codigoError = url.searchParams.get("error_code") ?? hash.get("error_code");
+      const descError = url.searchParams.get("error_description") ?? hash.get("error_description");
+      const traiaCodigo = url.searchParams.has("code");
+      const pidioEntrar = url.searchParams.get("modo") === "entrar";
+      if (traiaCodigo || codigoError || descError || pidioEntrar) {
+        window.history.replaceState(null, "", url.pathname);
+      }
+
       if (s) {
         const lista = await repo.misArboles().catch(() => []);
         if (!vivo) return;
         setMios(lista);
         const p = leerPendiente();
         if (p && lista.length < MAX_ARBOLES_POR_CUENTA) void crear(p);
-      } else if (new URLSearchParams(window.location.search).has("code")) {
+      } else if (codigoError || descError) {
+        setModoCuenta("entrar");
+        setPaso("cuenta");
+        setError(textoDeError({ code: codigoError ?? "", message: descError ?? "" }));
+      } else if (traiaCodigo) {
         // confirmo el correo en otro navegador: la cuenta ya existe, solo falta entrar
         setModoCuenta("entrar");
-        if (leerPendiente()) setPaso("cuenta");
+        setPaso("cuenta");
+        setInfo("Tu correo quedó confirmado. Entra con tu correo y contraseña.");
+      } else if (pidioEntrar) {
+        setModoCuenta("entrar");
+        setPaso("cuenta");
       }
       setCargando(false);
     })();
@@ -139,6 +160,8 @@ export default function CrearArbol() {
     e.preventDefault();
     setEnviando(true);
     setError(null);
+    setErrorCrudo(null);
+    setInfo(null);
     try {
       if (modoCuenta === "registro") {
         if (clave.length < 8) throw new Error("Password should be at least 8 characters");
@@ -157,10 +180,29 @@ export default function CrearArbol() {
       else setPaso("nombre");
     } catch (err) {
       setError(textoDeError(err));
+      setErrorCrudo(err);
     } finally {
       setEnviando(false);
     }
   }
+
+  async function reenviar() {
+    setEnviando(true);
+    try {
+      await repo.reenviarConfirmacion(correo.trim(), volverA);
+      setError(null);
+      setErrorCrudo(null);
+      setInfo("Te reenviamos el correo de confirmación. Revisa también la carpeta de spam.");
+    } catch (err) {
+      setError(textoDeError(err));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const sinConfirmar = /email_not_confirmed|not confirmed/i.test(
+    errorCrudo && typeof errorCrudo === "object" ? `${(errorCrudo as { code?: string }).code ?? ""} ${(errorCrudo as { message?: string }).message ?? ""}` : "",
+  );
 
   const lleno = sesion && mios.length >= MAX_ARBOLES_POR_CUENTA;
   const host = typeof window !== "undefined" ? window.location.host : "";
@@ -224,7 +266,7 @@ export default function CrearArbol() {
             ) : paso === "cuenta" ? (
               <form onSubmit={enviarCuenta} className="flex flex-col gap-3">
                 <button type="button" className="self-start text-sm text-slate-400" onClick={() => setPaso("nombre")}>
-                  ← {titulo || "Volver"}
+                  ← {titulo ? titulo : "Crear un árbol nuevo"}
                 </button>
                 <h2 className="font-display text-2xl text-amber-100">
                   {modoCuenta === "registro" ? "Crea tu cuenta" : "Entra a tu cuenta"}
@@ -257,20 +299,42 @@ export default function CrearArbol() {
                   />
                   {modoCuenta === "registro" && <span className="text-xs text-slate-500">Mínimo 8 caracteres.</span>}
                 </label>
+                {info && <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">{info}</p>}
                 {error && (
                   <p role="alert" className="text-sm text-red-300">
                     {error}
                   </p>
                 )}
+                {sinConfirmar && (
+                  <button type="button" disabled={enviando} onClick={reenviar} className="self-start text-sm text-amber-200 underline">
+                    Reenviar correo de confirmación
+                  </button>
+                )}
                 <button type="submit" disabled={enviando} className="boton-dorado mt-1">
-                  {enviando ? "Un momento…" : modoCuenta === "registro" ? "Crear cuenta y mi árbol" : "Entrar y crear mi árbol"}
+                  {enviando
+                    ? "Un momento…"
+                    : modoCuenta === "registro"
+                      ? "Crear cuenta y mi árbol"
+                      : leerPendiente()
+                        ? "Entrar y crear mi árbol"
+                        : "Entrar"}
                 </button>
+                {modoCuenta === "entrar" && (
+                  <Link
+                    href={correo ? `/recuperar?correo=${encodeURIComponent(correo.trim())}` : "/recuperar"}
+                    className="text-center text-sm text-slate-400 underline"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </Link>
+                )}
                 <button
                   type="button"
                   className="text-sm text-slate-400"
                   onClick={() => {
                     setModoCuenta(modoCuenta === "registro" ? "entrar" : "registro");
                     setError(null);
+                    setErrorCrudo(null);
+                    setInfo(null);
                   }}
                 >
                   {modoCuenta === "registro" ? "¿Ya tienes cuenta? Entra" : "¿No tienes cuenta? Regístrate"}

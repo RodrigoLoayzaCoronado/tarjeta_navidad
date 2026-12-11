@@ -19,6 +19,7 @@ interface Props {
   repo: Repo;
   onArbolCambiado: (a: Arbol) => void;
   onVerEnArbol: (id: string) => void;
+  onSalir: () => void;
 }
 
 const FILTROS: { id: EstadoMensaje; etiqueta: string }[] = [
@@ -27,7 +28,7 @@ const FILTROS: { id: EstadoMensaje; etiqueta: string }[] = [
   { id: "oculto", etiqueta: "Ocultos" },
 ];
 
-export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCambiado, onVerEnArbol }: Props) {
+export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCambiado, onVerEnArbol, onSalir }: Props) {
   const [pestana, setPestana] = useState<Pestana>("mensajes");
   const [filtro, setFiltro] = useState<EstadoMensaje>("pendiente");
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -234,6 +235,15 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
           </div>
         </section>
       )}
+
+      <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-sm">
+        <a href="/crear" className="text-slate-300 underline hover:text-white">
+          Mis árboles
+        </a>
+        <button type="button" onClick={onSalir} className="text-slate-400 hover:text-red-300">
+          Cerrar sesión
+        </button>
+      </div>
     </Hoja>
   );
 }

@@ -2,8 +2,9 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MENSAJES_ARBOL_COMPLETO } from "@/lib/catalogo";
+import { infoNivel } from "@/lib/niveles";
 import { PLANES } from "@/lib/planes";
 import { type EventoMensaje, obtenerRepo, type Repo } from "@/lib/repo";
 import type { Arbol, Mensaje, Sesion } from "@/lib/tipos";
@@ -36,6 +37,15 @@ export default function ArbolApp({ slug }: { slug: string }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [noExiste, setNoExiste] = useState(false);
   const [bienvenida, setBienvenida] = useState(false);
+  const [subida, setSubida] = useState(false);
+
+  // celebracion de subida de nivel (3 s)
+  const temporizadorSubida = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const celebrar = useCallback(() => {
+    setSubida(true);
+    if (temporizadorSubida.current) clearTimeout(temporizadorSubida.current);
+    temporizadorSubida.current = setTimeout(() => setSubida(false), 3000);
+  }, []);
 
   // datos iniciales, sesion y tiempo real
   useEffect(() => {
@@ -59,7 +69,13 @@ export default function ArbolApp({ slug }: { slug: string }) {
           window.history.replaceState(null, "", url.pathname + url.search);
         }
         setSesion(s);
-        quitar = r.suscribir(a.id, (e) => setMensajes((l) => aplicarEvento(l, e)));
+        quitar = r.suscribir(a.id, (e) => {
+          setMensajes((l) => aplicarEvento(l, e));
+          // un mensaje que pasa a estar publicado sube un nivel
+          if ((e.tipo === "nuevo" || e.tipo === "cambio") && e.mensaje.estado === "aprobado" && e.mensaje.slot >= 0) {
+            celebrar();
+          }
+        });
         if (sessionStorage.getItem(CLAVE_BORRADOR)) setModal(true);
       } catch (e) {
         console.error(e);
@@ -72,7 +88,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
       quitar();
       sinSesion();
     };
-  }, [slug, repo]);
+  }, [slug, repo, celebrar]);
 
   // la lista depende de la sesion: el dueno tambien ve pendientes y ocultos
   useEffect(() => {
@@ -84,6 +100,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
   const visibles = useMemo(() => mensajes.filter((m) => m.estado === "aprobado" && m.slot >= 0), [mensajes]);
   const pendientes = mensajes.filter((m) => m.estado === "pendiente").length;
   const escala = escalaCrecimiento(visibles.length, MENSAJES_ARBOL_COMPLETO);
+  const nivel = infoNivel(visibles.length);
 
   const onActivar = useCallback(
     (id: string | null, fijar = false) => {
@@ -162,8 +179,19 @@ export default function ArbolApp({ slug }: { slug: string }) {
           <h1 className="font-display text-2xl leading-tight text-amber-100 drop-shadow md:text-4xl">
             {arbol?.titulo ?? " "}
           </h1>
-          <p className="mt-1 text-sm text-slate-300">
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-slate-950/40 px-3 py-1 text-sm text-amber-100 backdrop-blur-sm">
+            <span aria-hidden>{nivel.emoji}</span>
+            <span className="font-semibold">Nivel {nivel.nivel}</span>
+            <span className="text-amber-100/70">· {nivel.titulo}</span>
+          </p>
+          <p className="mt-1.5 text-xs text-slate-300 md:text-sm">
             {visibles.length === 1 ? "1 mensaje colgado" : `${visibles.length} mensajes colgados`}
+            {nivel.siguienteTitulo && (
+              <span className="hidden text-slate-400 sm:inline">
+                {" "}
+                · {nivel.siguienteTitulo.titulo} en el nivel {nivel.siguienteTitulo.nivel}
+              </span>
+            )}
           </p>
         </div>
         <div className="pointer-events-auto flex items-center gap-2">
@@ -220,6 +248,18 @@ export default function ArbolApp({ slug }: { slug: string }) {
 
       {error && (
         <div className="absolute inset-x-4 top-24 mx-auto max-w-md rounded-2xl bg-red-500/20 p-4 text-center text-sm text-red-100">{error}</div>
+      )}
+      {subida && (
+        <div
+          role="status"
+          className="tarjeta-entrada pointer-events-none fixed inset-x-4 top-1/3 z-[60] mx-auto max-w-xs rounded-3xl border border-amber-200/40 bg-slate-950/85 px-5 py-4 text-center shadow-[0_0_60px_rgba(251,191,36,0.35)] backdrop-blur-md"
+        >
+          <p className="text-3xl" aria-hidden>
+            {nivel.emoji}
+          </p>
+          <p className="mt-1 font-display text-2xl text-amber-100">¡Nivel {nivel.nivel}!</p>
+          <p className="text-sm text-slate-300">{nivel.titulo}</p>
+        </div>
       )}
       {aviso && (
         <div role="status" className="absolute inset-x-4 bottom-32 mx-auto max-w-sm rounded-2xl bg-slate-900/90 px-4 py-3 text-center text-sm shadow-lg">
@@ -282,6 +322,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
           onCompartir={compartir}
           onEnviado={(m) => {
             setMensajes((l) => aplicarEvento(l, { tipo: "nuevo", mensaje: m }));
+            if (m.estado === "aprobado" && m.slot >= 0) celebrar();
           }}
         />
       )}
@@ -297,6 +338,11 @@ export default function ArbolApp({ slug }: { slug: string }) {
             setPanel(false);
             setActivo(id);
             setFijado(true);
+          }}
+          onSalir={async () => {
+            setPanel(false);
+            await repo.salir();
+            mostrarAviso("Sesión cerrada");
           }}
         />
       )}

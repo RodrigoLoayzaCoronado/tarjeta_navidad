@@ -73,6 +73,14 @@ export function ModalEntrar({
           {enviando ? "Entrando…" : "Entrar"}
         </button>
         {repo.modo === "supabase" && (
+          <a
+            href={correo ? `/recuperar?correo=${encodeURIComponent(correo.trim())}` : "/recuperar"}
+            className="text-center text-sm text-slate-400 underline"
+          >
+            ¿Olvidaste tu contraseña?
+          </a>
+        )}
+        {repo.modo === "supabase" && (
           <>
             <div className="flex items-center gap-3 text-xs text-slate-500">
               <span className="h-px flex-1 bg-white/10" /> o <span className="h-px flex-1 bg-white/10" />

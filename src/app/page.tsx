@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { BotonSesion } from "@/components/registro/BotonSesion";
 import { DECORADOS } from "@/lib/catalogo";
 import { PLANES, type Plan } from "@/lib/planes";
 
@@ -54,9 +55,7 @@ export default function Inicio() {
           <Link href="/a/novamark" className="hidden px-3 py-2 text-slate-300 hover:text-white sm:inline">
             Ver ejemplo
           </Link>
-          <Link href="/crear" className="boton-cristal">
-            Entrar
-          </Link>
+          <BotonSesion />
         </nav>
       </header>
 
