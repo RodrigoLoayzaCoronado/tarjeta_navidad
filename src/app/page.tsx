@@ -1,9 +1,11 @@
+import { linkWhatsApp } from "@/lib/contacto";
+import { IconoWhatsApp } from "@/components/ui/IconoWhatsApp";
 import Image from "next/image";
 import Link from "next/link";
 import { BotonSesion } from "@/components/registro/BotonSesion";
 import { DECORADOS } from "@/lib/catalogo";
 import { precioTexto } from "@/lib/planes";
-import { planesPublicos } from "@/lib/servidor";
+import { planesPublicos, whatsappVentas } from "@/lib/servidor";
 
 const PASOS = [
   { n: "1", titulo: "Crea tu árbol", texto: "Ponle nombre y elige tu link. Es gratis y toma un minuto." },
@@ -39,6 +41,7 @@ const PREGUNTAS = [
 
 export default async function Inicio() {
   const planes = (await planesPublicos()).filter((p) => p.visible);
+  const whatsapp = await whatsappVentas();
   const todos = await planesPublicos();
   const gratis = todos.find((p) => p.id === "gratis");
   const incluidosGratis = gratis?.decorados?.length ?? DECORADOS.length;
@@ -199,9 +202,25 @@ export default async function Inicio() {
                     Crear mi árbol
                   </Link>
                 ) : (
-                  <Link href="/crear" className="boton-cristal mt-6 justify-center py-3 text-base">
-                    Empieza gratis y mejora después
-                  </Link>
+                  <div className="mt-6 flex flex-col gap-2">
+                    <a
+                      href={linkWhatsApp(
+                        whatsapp,
+                        p.precio
+                          ? `¡Hola NOVAMARK! 🎄 Quiero el paquete ${p.nombre} (${precioTexto(p)}) para mi árbol de mensajes navideño.`
+                          : `¡Hola NOVAMARK! 🎄 Quiero información del paquete ${p.nombre} para mi árbol de mensajes navideño.`,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-3 text-base font-semibold text-slate-950 shadow-[0_0_24px_rgba(37,211,102,0.25)] transition hover:bg-[#3be07a]"
+                    >
+                      <IconoWhatsApp />
+                      {p.precio ? "Comprar por WhatsApp" : "Consultar por WhatsApp"}
+                    </a>
+                    <Link href="/crear" className="text-center text-sm text-slate-400 underline-offset-2 hover:text-amber-100 hover:underline">
+                      o empieza gratis y mejora después
+                    </Link>
+                  </div>
                 )}
               </div>
             );

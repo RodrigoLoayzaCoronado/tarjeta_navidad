@@ -35,7 +35,7 @@ function leerVentas(): Ventas {
     },
     ajustes: {
       instrucciones: "Escríbenos por WhatsApp con tu código de pedido y te enviamos los datos para pagar por transferencia o QR.",
-      whatsapp: "59170000000",
+      whatsapp: "59168645946",
       correo: "ventas@ejemplo.com",
     },
     pedidos: [],

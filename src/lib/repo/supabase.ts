@@ -3,6 +3,7 @@
  * Las reglas de acceso viven en la base (RLS y triggers de supabase/schema.sql):
  * el cliente no puede aprobar, elegir slot ni usar decorados bloqueados.
  */
+import { WHATSAPP_VENTAS } from "../contacto";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { aInfoPlan, IDS_PLANES, type InfoPlan, type Plan, PLANES, planVigente } from "../planes";
 import type { AjustesPago, Arbol, Mensaje, Pedido, Sesion } from "../tipos";
@@ -128,7 +129,7 @@ function aPedido(f: FilaPedido): Pedido {
 
 const AJUSTES_RESPALDO: AjustesPago = {
   instrucciones: "Escríbenos con tu código de pedido y te enviamos los datos para pagar.",
-  whatsapp: "",
+  whatsapp: WHATSAPP_VENTAS,
   correo: "",
 };
 
@@ -473,7 +474,8 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
     async ajustesPago() {
       const { data, error } = await sb.from("ajustes_pago").select("instrucciones, whatsapp, correo").maybeSingle();
       if (error || !data) return AJUSTES_RESPALDO;
-      return data as AjustesPago;
+      const a = data as AjustesPago;
+      return { ...a, whatsapp: a.whatsapp || WHATSAPP_VENTAS };
     },
 
     async pedidosDeArbol(arbolId) {
