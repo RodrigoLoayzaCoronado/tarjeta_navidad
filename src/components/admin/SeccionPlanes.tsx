@@ -53,6 +53,7 @@ function EditorPlan({ plan }: { plan: InfoPlan }) {
   const [resumen, setResumen] = useState(plan.resumen);
   const [ventajas, setVentajas] = useState(plan.ventajas.join("\n"));
   const [maxMensajes, setMaxMensajes] = useState(plan.maxMensajes === null ? "" : String(plan.maxMensajes));
+  const [maxRegalos, setMaxRegalos] = useState(plan.maxRegalos === null ? "" : String(plan.maxRegalos));
   const [dias, setDias] = useState(plan.diasVigencia === null ? "" : String(plan.diasVigencia));
   const [decorados, setDecorados] = useState<string[]>(plan.decorados ?? DECORADOS.map((d) => d.id));
   const [marca, setMarca] = useState(plan.marca);
@@ -72,6 +73,7 @@ function EditorPlan({ plan }: { plan: InfoPlan }) {
       .filter(Boolean)
       .slice(0, 12),
     maxMensajes: maxMensajes === "" ? null : Math.max(1, Math.floor(Number(maxMensajes))),
+    maxRegalos: maxRegalos === "" ? null : Math.max(0, Math.floor(Number(maxRegalos))),
     diasVigencia: gratis || dias === "" ? null : Math.max(1, Math.floor(Number(dias))),
     decorados: decorados.length >= DECORADOS.length ? null : DECORADOS.filter((d) => decorados.includes(d.id)).map((d) => d.id),
     especiales: DECORADOS.some((d) => d.nivel === "premium" && decorados.includes(d.id)),
@@ -113,6 +115,9 @@ function EditorPlan({ plan }: { plan: InfoPlan }) {
             <input type="number" min="1" value={dias} onChange={(e) => setDias(e.target.value)} className={campoChico} />
           </Campo>
         )}
+        <Campo etiqueta="Máx. de regalos" ayuda="Bajo el árbol · vacío = sin límite">
+          <input type="number" min="0" value={maxRegalos} onChange={(e) => setMaxRegalos(e.target.value)} className={campoChico} />
+        </Campo>
       </div>
       <div>
         <div className="mb-1 flex items-center justify-between text-sm">

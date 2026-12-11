@@ -17,6 +17,8 @@ export interface InfoPlan {
   ventajas: string[];
   /** null = sin limite */
   maxMensajes: number | null;
+  /** regalos bajo el arbol; null = sin limite */
+  maxRegalos: number | null;
   /** ids de los decorados incluidos; null = todos */
   decorados: string[] | null;
   /** incluye algun decorado especial (informativo; lo calcula la base) */
@@ -41,8 +43,9 @@ export const PLANES: Record<Plan, InfoPlan> = {
     precio: 0,
     moneda: "USD",
     resumen: "Para probar y compartir con los tuyos.",
-    ventajas: ["Árbol 3D animado", "5 decorados clásicos", "Hasta 15 mensajes", "Mensajes cerrados hasta Navidad"],
+    ventajas: ["Árbol 3D animado", "5 decorados clásicos", "Hasta 15 mensajes", "Mensajes cerrados hasta Navidad", "Hasta 2 regalos bajo el árbol"],
     maxMensajes: 15,
+    maxRegalos: 2,
     decorados: DECORADOS_COPO,
     especiales: false,
     marca: true,
@@ -56,8 +59,9 @@ export const PLANES: Record<Plan, InfoPlan> = {
     precio: null,
     moneda: "USD",
     resumen: "Para compañeros y amigos.",
-    ventajas: ["Todo lo de Copo de Nieve", "12 decorados clásicos", "Hasta 50 mensajes", "Sin la marca NOVAMARK"],
+    ventajas: ["Todo lo de Copo de Nieve", "12 decorados clásicos", "Hasta 50 mensajes", "Sin la marca NOVAMARK", "Hasta 12 regalos bajo el árbol"],
     maxMensajes: 50,
+    maxRegalos: 12,
     decorados: DECORADOS_TRINEO,
     especiales: false,
     marca: false,
@@ -71,8 +75,9 @@ export const PLANES: Record<Plan, InfoPlan> = {
     precio: null,
     moneda: "USD",
     resumen: "Para familias y grupos de amigos.",
-    ventajas: ["Todo lo de Trineo Mágico", "Los 20 decorados, incluidos los especiales", "Hasta 110 mensajes", "Sin la marca NOVAMARK"],
+    ventajas: ["Todo lo de Trineo Mágico", "Los 20 decorados, incluidos los especiales", "Hasta 110 mensajes", "Sin la marca NOVAMARK", "Hasta 25 regalos bajo el árbol"],
     maxMensajes: 110,
+    maxRegalos: 25,
     decorados: null,
     especiales: true,
     marca: false,
@@ -91,6 +96,7 @@ export function aInfoPlan(f: {
   resumen: string;
   ventajas: string[] | null;
   max_mensajes: number | null;
+  max_regalos?: number | null;
   especiales: boolean;
   decorados?: string[] | null;
   marca: boolean;
@@ -106,6 +112,8 @@ export function aInfoPlan(f: {
     resumen: f.resumen,
     ventajas: f.ventajas ?? [],
     maxMensajes: f.max_mensajes,
+    // sin la migracion 006: 2 / 12 / 25
+    maxRegalos: f.max_regalos !== undefined ? f.max_regalos : ({ gratis: 2, plus: 12, empresa: 25 } as Record<string, number>)[f.id] ?? 2,
     especiales: f.especiales,
     // sin la migracion 005 no hay lista: los planes con especiales tenian todo, el resto los 12 clasicos
     decorados: f.decorados !== undefined ? f.decorados : f.especiales ? null : DECORADOS_TRINEO,

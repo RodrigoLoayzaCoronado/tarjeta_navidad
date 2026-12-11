@@ -51,6 +51,10 @@ const PREGUNTAS = [
     r: "Sí. El árbol se ve y se usa en celulares, tablets y computadoras, sin instalar nada.",
   },
   {
+    p: "¿Cómo funcionan los regalos bajo el árbol?",
+    r: "Si lo activas en tu panel, los regalos y muñecos de tu árbol se vuelven botones: quien quiera hacerte un regalo te escribe por WhatsApp y tú le pasas tu QR. Cuando confirmas el pago en tu banco, lo registras y aparece una figura bajo tu árbol con su nombre y tu agradecimiento. NOVAMARK no recibe ni gestiona ese dinero.",
+  },
+  {
     p: "¿Qué pasa si quiero más decorados o más mensajes?",
     r: "Puedes mejorar tu árbol a un plan de pago en cualquier momento, sin perder los mensajes que ya tienes.",
   },

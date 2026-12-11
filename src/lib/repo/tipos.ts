@@ -1,5 +1,18 @@
 import type { InfoPlan, Plan } from "../planes";
-import type { AjustesPago, Arbol, EstadoMensaje, EstadoPedido, Mensaje, Moderacion, NuevoMensaje, Pedido, Sesion } from "../tipos";
+import type {
+  AjustesPago,
+  Arbol,
+  ConfigRegalos,
+  EstadoMensaje,
+  EstadoPedido,
+  Mensaje,
+  Moderacion,
+  NuevoMensaje,
+  NuevoRegalo,
+  Pedido,
+  Regalo,
+  Sesion,
+} from "../tipos";
 
 export type EventoMensaje =
   | { tipo: "nuevo"; mensaje: Mensaje }
@@ -47,6 +60,18 @@ export interface Repo {
   pedidosDeArbol(arbolId: string): Promise<Pedido[]>;
   solicitarPlan(arbolId: string, plan: Plan): Promise<Pedido>;
   cancelarPedido(id: string): Promise<void>;
+
+  // --- regalos bajo el arbol (migracion 006)
+  /** Regalos visibles; a los visitantes el monto oculto les llega como null. */
+  regalosDe(arbolId: string): Promise<Regalo[]>;
+  /** Todos los regalos con monto (solo el dueno). */
+  regalosDueno(arbolId: string): Promise<Regalo[]>;
+  guardarRegalo(arbolId: string, r: NuevoRegalo, id?: string): Promise<Regalo>;
+  eliminarRegalo(id: string): Promise<void>;
+  configRegalos(arbolId: string): Promise<ConfigRegalos>;
+  configurarRegalos(arbolId: string, c: ConfigRegalos): Promise<void>;
+  /** WhatsApp del dueno para regalar; null si no recibe regalos. */
+  whatsappRegalo(arbolId: string): Promise<string | null>;
 
   /** Superadmin */
   admin: AdminApi;

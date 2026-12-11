@@ -6,7 +6,7 @@
 import { WHATSAPP_VENTAS } from "../contacto";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { aInfoPlan, IDS_PLANES, type InfoPlan, type Plan, PLANES, planVigente } from "../planes";
-import type { AjustesPago, Arbol, Mensaje, Pedido, Sesion } from "../tipos";
+import type { AjustesPago, Arbol, Mensaje, Pedido, Regalo, Sesion } from "../tipos";
 import type { AdminApi, ArbolAdmin, EventoMensaje, Repo } from "./tipos";
 
 interface FilaMensaje {
@@ -33,10 +33,39 @@ interface FilaArbol {
   plan_hasta?: string | null;
   moderacion: Arbol["moderacion"];
   arbol_decorados: { decorado_id: string }[] | null;
+  regalos_activos?: boolean;
+  regalos_nombre?: string;
+}
+
+interface FilaRegalo {
+  id: string;
+  arbol_id?: string;
+  de: string;
+  monto: number | string | null;
+  moneda: string;
+  mostrar_monto: boolean;
+  agradecimiento: string;
+  figura: string;
+  creado_en: string;
+}
+
+function aRegalo(f: FilaRegalo, arbolId: string): Regalo {
+  return {
+    id: f.id,
+    arbolId: f.arbol_id ?? arbolId,
+    de: f.de,
+    monto: f.monto === null ? null : Number(f.monto),
+    moneda: f.moneda,
+    mostrarMonto: f.mostrar_monto,
+    agradecimiento: f.agradecimiento,
+    figura: f.figura,
+    creadoEn: f.creado_en,
+  };
 }
 
 const COLUMNAS_ARBOL_BASE = "id, slug, titulo, owner_id, nivel, plan, moderacion, arbol_decorados(decorado_id)";
-const COLUMNAS_ARBOL = `${COLUMNAS_ARBOL_BASE}, plan_hasta`;
+const COLUMNAS_ARBOL_004 = `${COLUMNAS_ARBOL_BASE}, plan_hasta`;
+const COLUMNAS_ARBOL = `${COLUMNAS_ARBOL_004}, regalos_activos, regalos_nombre`;
 
 /** Error de columna/tabla/funcion inexistente: la base aun no tiene alguna migracion. */
 function faltaMigracion(e: { code?: string; message?: string } | null): boolean {
@@ -58,6 +87,8 @@ function aArbol(f: FilaArbol, planes: Record<Plan, InfoPlan>): Arbol {
     infoPlan: planes[plan] ?? PLANES[plan],
     moderacion: f.moderacion,
     desbloqueados: (f.arbol_decorados ?? []).map((r) => r.decorado_id),
+    regalosActivos: !!f.regalos_activos,
+    regalosNombre: f.regalos_nombre ?? "",
   };
 }
 
@@ -165,6 +196,7 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
   /** Arboles con plan_hasta; sin la migracion 004, con las columnas anteriores. */
   const leerArboles = async (filtro: (q: ReturnType<typeof consultaArboles>) => ReturnType<typeof consultaArboles>) => {
     let { data, error } = await filtro(consultaArboles(COLUMNAS_ARBOL));
+    if (faltaMigracion(error)) ({ data, error } = await filtro(consultaArboles(COLUMNAS_ARBOL_004)));
     if (faltaMigracion(error)) ({ data, error } = await filtro(consultaArboles(COLUMNAS_ARBOL_BASE)));
     if (error) throw error;
     const planes = await planesMapa();
@@ -263,6 +295,8 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
         p_dias_vigencia: p.diasVigencia,
         p_visible: p.visible,
       });
+      const { error } = await sb.rpc("admin_guardar_regalos_plan", { p_id: p.id, p_max: p.maxRegalos });
+      if (error && !faltaMigracion(error)) throw error;
       planesCache = null;
     },
     async guardarAjustes(a) {
@@ -491,6 +525,68 @@ export function crearRepoSupabase(url: string, clave: string): Repo {
 
     async cancelarPedido(id) {
       await rpc("cancelar_mi_pedido", { p_pedido: id });
+    },
+
+    async regalosDe(arbolId) {
+      const { data, error } = await sb.rpc("regalos_de", { p_arbol: arbolId });
+      if (faltaMigracion(error)) return [];
+      if (error) throw error;
+      return ((data ?? []) as FilaRegalo[]).map((f) => aRegalo(f, arbolId));
+    },
+
+    async regalosDueno(arbolId) {
+      const { data, error } = await sb.from("regalos").select("*").eq("arbol_id", arbolId).order("creado_en");
+      if (faltaMigracion(error)) return [];
+      if (error) throw error;
+      return (data as FilaRegalo[]).map((f) => aRegalo(f, arbolId));
+    },
+
+    async guardarRegalo(arbolId, r, id) {
+      const fila = {
+        de: r.de,
+        monto: r.monto,
+        moneda: r.moneda,
+        mostrar_monto: r.mostrarMonto,
+        agradecimiento: r.agradecimiento,
+        figura: r.figura,
+      };
+      const q = id
+        ? sb.from("regalos").update(fila).eq("id", id).select("*").single()
+        : sb.from("regalos").insert({ ...fila, arbol_id: arbolId }).select("*").single();
+      const { data, error } = await q;
+      if (error) throw error;
+      return aRegalo(data as FilaRegalo, arbolId);
+    },
+
+    async eliminarRegalo(id) {
+      const { error } = await sb.from("regalos").delete().eq("id", id);
+      if (error) throw error;
+    },
+
+    async configRegalos(arbolId) {
+      const [a, w] = await Promise.all([
+        sb.from("arboles").select("regalos_activos, regalos_nombre").eq("id", arbolId).maybeSingle(),
+        sb.from("arbol_whatsapp").select("whatsapp").eq("arbol_id", arbolId).maybeSingle(),
+      ]);
+      if (faltaMigracion(a.error) || faltaMigracion(w.error)) throw new Error("falta migracion de regalos");
+      if (a.error) throw a.error;
+      const fila = a.data as { regalos_activos: boolean; regalos_nombre: string } | null;
+      return {
+        activo: !!fila?.regalos_activos,
+        nombre: fila?.regalos_nombre ?? "",
+        whatsapp: (w.data as { whatsapp: string } | null)?.whatsapp ?? "",
+      };
+    },
+
+    async configurarRegalos(arbolId, c) {
+      await rpc("configurar_regalos", { p_arbol: arbolId, p_activo: c.activo, p_whatsapp: c.whatsapp, p_nombre: c.nombre });
+    },
+
+    async whatsappRegalo(arbolId) {
+      const { data, error } = await sb.rpc("whatsapp_regalo", { p_arbol: arbolId });
+      if (faltaMigracion(error)) return null;
+      if (error) throw error;
+      return (data as string | null) || null;
     },
   };
 }

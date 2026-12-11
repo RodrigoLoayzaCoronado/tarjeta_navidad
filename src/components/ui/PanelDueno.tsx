@@ -10,8 +10,9 @@ import { Hoja } from "./Hoja";
 import { fechaLarga, sigueCerrado } from "@/lib/navidad";
 import { haceCuanto, useAhora } from "./TarjetaMensaje";
 import { MejorarPlan } from "./MejorarPlan";
+import { PanelRegalos } from "./PanelRegalos";
 
-type Pestana = "mensajes" | "decorados" | "plan" | "arbol";
+export type Pestana = "mensajes" | "decorados" | "regalos" | "plan" | "arbol";
 
 interface Props {
   abierta: boolean;
@@ -22,6 +23,9 @@ interface Props {
   onArbolCambiado: (a: Arbol) => void;
   onVerEnArbol: (id: string) => void;
   onSalir: () => void;
+  /** La escena vuelve a leer los regalos tras registrar o borrar uno. */
+  onRegalosCambiados: () => void;
+  pestanaInicial?: Pestana;
 }
 
 const FILTROS: { id: EstadoMensaje; etiqueta: string }[] = [
@@ -30,8 +34,19 @@ const FILTROS: { id: EstadoMensaje; etiqueta: string }[] = [
   { id: "oculto", etiqueta: "Ocultos" },
 ];
 
-export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCambiado, onVerEnArbol, onSalir }: Props) {
-  const [pestana, setPestana] = useState<Pestana>("mensajes");
+export function PanelDueno({
+  abierta,
+  onCerrar,
+  arbol,
+  mensajes,
+  repo,
+  onArbolCambiado,
+  onVerEnArbol,
+  onSalir,
+  onRegalosCambiados,
+  pestanaInicial = "mensajes",
+}: Props) {
+  const [pestana, setPestana] = useState<Pestana>(pestanaInicial);
   const [confirmarSalir, setConfirmarSalir] = useState(false);
   const [filtro, setFiltro] = useState<EstadoMensaje>("pendiente");
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -63,11 +78,12 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
 
   return (
     <Hoja abierta={abierta} onCerrar={onCerrar} titulo="Panel de tu árbol" ancho="max-w-2xl">
-      <nav className="mb-4 flex gap-1 rounded-2xl bg-white/[0.04] p-1 text-sm" aria-label="Secciones del panel">
+      <nav className="-mx-1 mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-white/[0.04] p-1 text-sm [scrollbar-width:none]" aria-label="Secciones del panel">
         {(
           [
             ["mensajes", `Mensajes${cuenta("pendiente") ? ` (${cuenta("pendiente")})` : ""}`],
             ["decorados", "Decorados"],
+            ["regalos", "Regalos 🎁"],
             ["plan", arbol.plan === "gratis" ? "Mejorar ⭐" : "Mi plan"],
             ["arbol", "Mi árbol"],
           ] as [Pestana, string][]
@@ -77,7 +93,7 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
             type="button"
             onClick={() => setPestana(id)}
             aria-current={pestana === id}
-            className={`flex-1 rounded-xl px-3 py-2 transition ${
+            className={`flex-1 whitespace-nowrap rounded-xl px-3 py-2 transition ${
               pestana === id ? "bg-amber-300 font-semibold text-slate-950" : "text-slate-300 hover:bg-white/[0.06]"
             }`}
           >
@@ -190,6 +206,16 @@ export function PanelDueno({ abierta, onCerrar, arbol, mensajes, repo, onArbolCa
             </button>
           )}
         </section>
+      )}
+
+      {pestana === "regalos" && (
+        <PanelRegalos
+          arbol={arbol}
+          repo={repo}
+          onArbolCambiado={onArbolCambiado}
+          onRegalosCambiados={onRegalosCambiados}
+          onMejorar={() => setPestana("plan")}
+        />
       )}
 
       {pestana === "plan" && <MejorarPlan arbol={arbol} repo={repo} mensajes={mensajes.length} />}

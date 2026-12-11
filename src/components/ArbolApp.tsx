@@ -1,5 +1,7 @@
 "use client";
 
+import { ModalRegalar, TarjetaRegalo } from "@/components/ui/Regalar";
+import type { Pestana } from "@/components/ui/PanelDueno";
 import { BotonCrearFlotante } from "@/components/ui/BotonCrearFlotante";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -7,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MENSAJES_ARBOL_COMPLETO } from "@/lib/catalogo";
 import { infoNivel } from "@/lib/niveles";
 import { type EventoMensaje, obtenerRepo, type Repo } from "@/lib/repo";
-import type { Arbol, Mensaje, Sesion } from "@/lib/tipos";
+import type { Arbol, Mensaje, Regalo, Sesion } from "@/lib/tipos";
 import { escalaCrecimiento } from "./escena/modeloArbol";
 import { Avatar } from "./ui/Avatar";
 import { ModalEntrar } from "./ui/ModalEntrar";
@@ -39,6 +41,10 @@ export default function ArbolApp({ slug }: { slug: string }) {
   const [bienvenida, setBienvenida] = useState(false);
   const [subida, setSubida] = useState(false);
   const [menuCuenta, setMenuCuenta] = useState(false);
+  const [regalos, setRegalos] = useState<Regalo[]>([]);
+  const [regaloAbierto, setRegaloAbierto] = useState<string | null>(null);
+  const [regalar, setRegalar] = useState(false);
+  const [pestanaPanel, setPestanaPanel] = useState<Pestana>("mensajes");
 
   // celebracion de subida de nivel (3 s)
   const temporizadorSubida = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -97,7 +103,38 @@ export default function ArbolApp({ slug }: { slug: string }) {
     repo.listarMensajes(arbol.id).then(setMensajes).catch(console.error);
   }, [repo, arbol, sesion]);
 
+  // regalos bajo el arbol (se vuelven a leer cuando el dueno registra uno)
+  const [versionRegalos, setVersionRegalos] = useState(0);
+  const arbolId = arbol?.id;
+  useEffect(() => {
+    if (!arbolId) return;
+    let vivo = true;
+    repo
+      .regalosDe(arbolId)
+      .then((r) => vivo && setRegalos(r))
+      .catch(console.error);
+    return () => {
+      vivo = false;
+    };
+  }, [repo, arbolId, versionRegalos]);
+  const onRegalosCambiados = useCallback(() => setVersionRegalos((v) => v + 1), []);
+
   const esDueno = !!(sesion && arbol?.ownerId && sesion.userId === arbol.ownerId);
+  const maxRegalos = arbol?.infoPlan.maxRegalos ?? null;
+  const regalosVisibles = useMemo(() => (maxRegalos == null ? regalos : regalos.slice(0, maxRegalos)), [regalos, maxRegalos]);
+  const regaloElegido = regalosVisibles.find((r) => r.id === regaloAbierto) ?? null;
+  const abrirPanel = (p: Pestana) => {
+    setPestanaPanel(p);
+    setPanel(true);
+  };
+  // el visitante regala si el dueno lo activo; el dueno, si aun no, va a configurarlo
+  const onRegalar = useMemo(() => {
+    if (!arbol) return undefined;
+    if (arbol.regalosActivos) return () => setRegalar(true);
+    if (esDueno) return () => abrirPanel("regalos");
+    return undefined;
+  }, [arbol, esDueno]);
+  const onTocarRegalo = useCallback((id: string) => setRegaloAbierto(id), []);
   const visibles = useMemo(() => mensajes.filter((m) => m.estado === "aprobado" && m.slot >= 0), [mensajes]);
   const pendientes = mensajes.filter((m) => m.estado === "pendiente").length;
   const escala = escalaCrecimiento(visibles.length, MENSAJES_ARBOL_COMPLETO);
@@ -162,7 +199,19 @@ export default function ArbolApp({ slug }: { slug: string }) {
   return (
     <main className="fondo-noche relative h-dvh w-full overflow-hidden text-slate-100">
       <div className="absolute inset-0">
-        <Escena mensajes={visibles} escala={escala} activoId={activo} fijado={fijado} onActivar={onActivar} onListo={onListo} pausado={modal || panel || entrar} />
+        <Escena
+          mensajes={visibles}
+          escala={escala}
+          activoId={activo}
+          fijado={fijado}
+          onActivar={onActivar}
+          onListo={onListo}
+          pausado={modal || panel || entrar || regalar || !!regaloElegido}
+          regalos={regalosVisibles}
+          regaloActivoId={regaloAbierto}
+          onTocarRegalo={onTocarRegalo}
+          onRegalar={onRegalar}
+        />
       </div>
 
       {!cargado3d && !error && (
@@ -201,7 +250,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
             <span className="hidden sm:inline">Compartir</span>
           </button>
           {esDueno ? (
-            <button type="button" onClick={() => setPanel(true)} className="boton-cristal relative">
+            <button type="button" onClick={() => abrirPanel("mensajes")} className="boton-cristal relative">
               <Avatar nombre={sesion!.nombre} url={sesion!.avatarUrl} tam={26} />
               <span className="hidden sm:inline">Mi panel</span>
               {pendientes > 0 && (
@@ -273,6 +322,7 @@ export default function ArbolApp({ slug }: { slug: string }) {
         <p className="text-center text-xs text-slate-300/80">
           <span className="hidden md:inline">Pasa el cursor sobre un decorado para leer su mensaje</span>
           <span className="md:hidden">Toca un decorado para leer su mensaje</span>
+          {arbol?.regalosActivos && !esDueno && <span> · 🎁 Toca un regalo para hacerle uno</span>}
         </p>
         <button
           type="button"
@@ -387,7 +437,28 @@ export default function ArbolApp({ slug }: { slug: string }) {
             await repo.salir();
             mostrarAviso("Sesión cerrada");
           }}
+          onRegalosCambiados={onRegalosCambiados}
+          key={pestanaPanel}
+          pestanaInicial={pestanaPanel}
         />
+      )}
+      {arbol && (
+        <>
+          <ModalRegalar abierta={regalar} onCerrar={() => setRegalar(false)} arbol={arbol} repo={repo} />
+          <TarjetaRegalo
+            regalo={regaloElegido}
+            arbol={arbol}
+            onCerrar={() => setRegaloAbierto(null)}
+            onRegalar={
+              arbol.regalosActivos
+                ? () => {
+                    setRegaloAbierto(null);
+                    setRegalar(true);
+                  }
+                : null
+            }
+          />
+        </>
       )}
     </main>
   );

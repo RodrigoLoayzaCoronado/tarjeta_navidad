@@ -27,6 +27,38 @@ export interface Arbol {
   moderacion: Moderacion;
   /** ids de decorados premium desbloqueados para este arbol */
   desbloqueados: string[];
+  /** el dueno recibe regalos por WhatsApp (migracion 006) */
+  regalosActivos: boolean;
+  /** nombre que ve el visitante: "¿Quieres hacerle un regalo a Melani?" ("" = titulo del arbol) */
+  regalosNombre: string;
+}
+
+export interface Regalo {
+  id: string;
+  arbolId: string;
+  de: string;
+  /** null si el dueno no lo muestra (los visitantes nunca reciben el monto oculto) */
+  monto: number | null;
+  moneda: string;
+  mostrarMonto: boolean;
+  agradecimiento: string;
+  figura: string;
+  creadoEn: string;
+}
+
+export interface NuevoRegalo {
+  de: string;
+  monto: number | null;
+  moneda: string;
+  mostrarMonto: boolean;
+  agradecimiento: string;
+  figura: string;
+}
+
+export interface ConfigRegalos {
+  activo: boolean;
+  whatsapp: string;
+  nombre: string;
 }
 
 export interface Mensaje {

@@ -4,7 +4,8 @@
  */
 import { DECORADOS } from "../catalogo";
 import { IDS_PLANES, type InfoPlan, type Plan, PLANES, planVigente, SLUGS_RESERVADOS } from "../planes";
-import type { AjustesPago, Arbol, Mensaje, Pedido, Sesion } from "../tipos";
+import type { AjustesPago, Arbol, ConfigRegalos, Mensaje, Pedido, Regalo, Sesion } from "../tipos";
+import { FIGURA_POR_ID } from "../regalos";
 import type { AdminApi, EventoMensaje, RegistroAdmin, Repo } from "./tipos";
 import { proximaNavidad, sigueCerrado } from "../navidad";
 
@@ -49,11 +50,65 @@ function guardarVentas(v: Ventas) {
   localStorage.setItem(CLAVE_VENTAS, JSON.stringify(v));
 }
 
+// ---------------------------------------------------------------- regalos (demo)
+const CLAVE_REGALOS = "arbol-demo-regalos-v1";
+
+interface AlmacenRegalos {
+  config: Record<string, ConfigRegalos>;
+  regalos: Regalo[];
+}
+
+function leerRegalos(): AlmacenRegalos {
+  try {
+    const raw = localStorage.getItem(CLAVE_REGALOS);
+    if (raw) return JSON.parse(raw) as AlmacenRegalos;
+  } catch {
+    /* se regenera */
+  }
+  const ahora = Date.now();
+  const ejemplos: [string, number, boolean, string, string][] = [
+    ["Tío Rodrigo", 50, true, "¡Muchas gracias tío! Te quiero mucho 💛", "caja_roja"],
+    ["Abuela Rosa", 100, false, "Gracias abuelita, eres la mejor.", "osito"],
+    ["Los primos", 30, false, "¡Gracias primos! Nos vemos en Navidad.", "llama"],
+    ["Ana", 20, true, "¡Gracias Ana! 🎄", "caja_dorada"],
+    ["Equipo de fútbol", 40, false, "¡Gracias equipo! Salud por otro año juntos.", "duende"],
+  ];
+  const r: AlmacenRegalos = {
+    config: { "demo-arbol": { activo: true, whatsapp: "59170000000", nombre: "NOVAMARK" } },
+    regalos: ejemplos.map(([de, monto, mostrar, gracias, figura], i) => ({
+      id: `regalo-demo-${i}`,
+      arbolId: "demo-arbol",
+      de,
+      monto,
+      moneda: "BOB",
+      mostrarMonto: mostrar,
+      agradecimiento: gracias,
+      figura,
+      creadoEn: new Date(ahora - (ejemplos.length - i) * 86_400_000).toISOString(),
+    })),
+  };
+  localStorage.setItem(CLAVE_REGALOS, JSON.stringify(r));
+  return r;
+}
+
+function guardarRegalos(r: AlmacenRegalos) {
+  localStorage.setItem(CLAVE_REGALOS, JSON.stringify(r));
+}
+
 /** Arbol con su plan vigente recalculado (vencimiento y limites actuales del plan). */
 function vivo(a: Arbol): Arbol {
   const contratado = a.planContratado ?? a.plan;
   const plan = planVigente(contratado, a.planHasta ?? null);
-  return { ...a, plan, planContratado: contratado, planHasta: a.planHasta ?? null, infoPlan: leerVentas().planes[plan] };
+  const c = leerRegalos().config[a.id];
+  return {
+    ...a,
+    plan,
+    planContratado: contratado,
+    planHasta: a.planHasta ?? null,
+    infoPlan: leerVentas().planes[plan],
+    regalosActivos: !!c?.activo,
+    regalosNombre: c?.nombre ?? "",
+  };
 }
 
 function finDePlan(p: InfoPlan, hasta?: string | null): string | null {
@@ -100,6 +155,8 @@ function semilla(): Almacen {
     infoPlan: PLANES.empresa,
     moderacion: "previa",
     desbloqueados: DECORADOS.filter((d) => d.nivel === "premium").map((d) => d.id),
+    regalosActivos: true,
+    regalosNombre: "NOVAMARK",
   };
   const ahora = Date.now();
   const mensajes: Mensaje[] = EJEMPLOS.map(([nombre, texto], i) => ({
@@ -346,9 +403,69 @@ export function crearRepoDemo(): Repo {
     },
   };
 
+  const exigirDueno = (arbolId: string) => {
+    const e = buscar(leer(), (x) => x.arbol.id === arbolId);
+    if (!e || sesionActual()?.userId !== e.arbol.ownerId) throw new Error("no eres el dueno de este arbol");
+    return e;
+  };
+
   return {
     modo: "demo",
     admin,
+    async regalosDe(arbolId) {
+      return leerRegalos()
+        .regalos.filter((g) => g.arbolId === arbolId)
+        .map((g) => ({ ...g, monto: g.mostrarMonto ? g.monto : null }));
+    },
+    async regalosDueno(arbolId) {
+      exigirDueno(arbolId);
+      return leerRegalos().regalos.filter((g) => g.arbolId === arbolId);
+    },
+    async guardarRegalo(arbolId, n, id) {
+      const e = exigirDueno(arbolId);
+      const de = n.de.trim();
+      if (!de) throw new Error("falta el nombre de quien regala");
+      if (!FIGURA_POR_ID[n.figura]) throw new Error("figura de regalo invalida");
+      const r = leerRegalos();
+      const datos = { ...n, de, agradecimiento: n.agradecimiento.trim(), moneda: n.moneda.toUpperCase() };
+      if (id) {
+        const i = r.regalos.findIndex((g) => g.id === id);
+        if (i < 0) throw new Error("regalo no encontrado");
+        r.regalos[i] = { ...r.regalos[i], ...datos };
+        guardarRegalos(r);
+        return r.regalos[i];
+      }
+      const max = vivo(e.arbol).infoPlan.maxRegalos;
+      if (max != null && r.regalos.filter((g) => g.arbolId === arbolId).length >= max) throw new Error("limite de regalos del paquete");
+      const nuevo: Regalo = { id: crypto.randomUUID(), arbolId, ...datos, creadoEn: new Date().toISOString() };
+      r.regalos.push(nuevo);
+      guardarRegalos(r);
+      return nuevo;
+    },
+    async eliminarRegalo(id) {
+      const r = leerRegalos();
+      const g = r.regalos.find((x) => x.id === id);
+      if (!g) return;
+      exigirDueno(g.arbolId);
+      r.regalos = r.regalos.filter((x) => x.id !== id);
+      guardarRegalos(r);
+    },
+    async configRegalos(arbolId) {
+      exigirDueno(arbolId);
+      return leerRegalos().config[arbolId] ?? { activo: false, whatsapp: "", nombre: "" };
+    },
+    async configurarRegalos(arbolId, c) {
+      exigirDueno(arbolId);
+      const numero = c.whatsapp.replace(/\D/g, "");
+      if ((numero && !/^\d{8,15}$/.test(numero)) || (c.activo && !numero)) throw new Error("whatsapp invalido");
+      const r = leerRegalos();
+      r.config[arbolId] = { activo: c.activo, whatsapp: numero, nombre: c.nombre.trim().slice(0, 40) };
+      guardarRegalos(r);
+    },
+    async whatsappRegalo(arbolId) {
+      const c = leerRegalos().config[arbolId];
+      return c?.activo && c.whatsapp ? c.whatsapp : null;
+    },
     async planes() {
       const v = leerVentas();
       return IDS_PLANES.map((id) => v.planes[id]).sort((a, b) => a.orden - b.orden);
@@ -483,6 +600,8 @@ export function crearRepoDemo(): Repo {
           planHasta: null,
           infoPlan: PLANES.gratis,
           moderacion: "previa",
+          regalosActivos: false,
+          regalosNombre: "",
           desbloqueados: [],
         },
         mensajes: [],
