@@ -1,5 +1,6 @@
 "use client";
 
+import { BotonCompartir } from "@/components/ui/BotonCompartir";
 import { ModalRegalar, TarjetaRegalo } from "@/components/ui/Regalar";
 import type { Pestana } from "@/components/ui/PanelDueno";
 import { BotonCrearFlotante } from "@/components/ui/BotonCrearFlotante";
@@ -228,14 +229,14 @@ export default function ArbolApp({ slug }: { slug: string }) {
 
       {/* barra superior */}
       <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4 md:p-6">
-        <div className="pointer-events-auto">
+        <div className="pointer-events-auto min-w-0">
           <h1 className="font-display text-2xl leading-tight text-amber-100 drop-shadow md:text-4xl">
             {arbol?.titulo ?? " "}
           </h1>
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-slate-950/40 px-3 py-1 text-sm text-amber-100 backdrop-blur-sm">
+          <p className="mt-2 inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200/30 bg-slate-950/40 px-3 py-1 text-sm text-amber-100 backdrop-blur-sm">
             <span aria-hidden>{nivel.emoji}</span>
             <span className="font-semibold">Nivel {nivel.nivel}</span>
-            <span className="text-amber-100/70">· {nivel.titulo}</span>
+            <span className="hidden truncate text-amber-100/70 sm:inline">· {nivel.titulo}</span>
           </p>
           <p className="mt-1.5 text-xs text-slate-300 md:text-sm">
             {visibles.length === 1 ? "1 mensaje colgado" : `${visibles.length} mensajes colgados`}
@@ -247,11 +248,12 @@ export default function ArbolApp({ slug }: { slug: string }) {
             )}
           </p>
         </div>
-        <div className="pointer-events-auto flex items-center gap-2">
-          <button type="button" onClick={compartir} className="boton-cristal" aria-label="Compartir">
-            <span aria-hidden>↗</span>
-            <span className="hidden sm:inline">Compartir</span>
-          </button>
+        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+          <BotonCompartir
+            titulo={arbol?.titulo ?? "Árbol de mensajes"}
+            texto={esDueno ? "Cuelga tu mensaje navideño en mi árbol 🎄" : "Mira este árbol navideño y cuelga tu mensaje 🎄"}
+            onAviso={mostrarAviso}
+          />
           {esDueno ? (
             <button type="button" onClick={() => abrirPanel("mensajes")} className="boton-cristal relative">
               <Avatar nombre={sesion!.nombre} url={sesion!.avatarUrl} tam={26} />
